@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#040714" />
+  <meta name="theme-color" content="#050817" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>3D AI Constellation Maker & Fortune</title>
@@ -12,64 +12,49 @@
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; color: #f5f8ff;
-      font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic", sans-serif;
+      overflow: hidden; color: #f4f7ff;
+      font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif;
       touch-action: none;
       background:
-        radial-gradient(ellipse at 25% 18%, rgba(86, 56, 156, 0.34), transparent 52%),
-        radial-gradient(ellipse at 78% 72%, rgba(26, 92, 168, 0.30), transparent 55%),
-        linear-gradient(180deg, #030510 0%, #070d24 55%, #040714 100%);
+        radial-gradient(circle at 20% 22%, rgba(92, 64, 168, 0.36), transparent 48%),
+        radial-gradient(circle at 80% 75%, rgba(32, 108, 190, 0.32), transparent 52%),
+        linear-gradient(180deg, #040714 0%, #081029 55%, #040714 100%);
     }
     #canvas-wrap { position: fixed; inset: 0; }
-    #vignette {
-      position: fixed; inset: 0; pointer-events: none; z-index: 4;
-      background: radial-gradient(circle at center, transparent 52%, rgba(2, 4, 12, 0.68) 100%);
-    }
     #hud {
       position: fixed; top: 14px; left: 14px; right: 14px;
       display: flex; justify-content: space-between; align-items: flex-start;
       gap: 10px; z-index: 10; pointer-events: none;
     }
     .panel {
-      background: rgba(9, 15, 36, 0.66);
-      border: 1px solid rgba(175, 205, 255, 0.24);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      backdrop-filter: blur(12px);
-      border-radius: 16px; padding: 11px 15px;
+      background: rgba(10, 16, 38, 0.72);
+      border: 1px solid rgba(165, 200, 255, 0.26);
+      backdrop-filter: blur(10px);
+      border-radius: 15px; padding: 10px 14px;
       pointer-events: auto;
     }
-    .label { font-size: 10px; color: #9ec5ff; font-weight: 700; letter-spacing: 0.12em; }
-    .sub { font-size: 12px; color: rgba(226, 236, 255, 0.85); margin-top: 3px; }
+    .label { font-size: 10px; color: #9ec5ff; font-weight: 700; letter-spacing: 0.1em; }
+    .sub { font-size: 12px; color: #dce7ff; margin-top: 3px; }
     #result-name {
-      font-size: 19px; font-weight: 800; color: #ffe699;
-      margin-top: 2px;
-      text-shadow: 0 0 16px rgba(255, 224, 130, 0.65), 0 0 32px rgba(130, 170, 255, 0.35);
-      transition: color 0.35s ease, text-shadow 0.35s ease;
+      font-size: 18px; font-weight: 800; color: #ffe594;
+      margin-top: 2px; text-shadow: 0 0 14px rgba(255, 224, 130, 0.5);
     }
     #fortune-box {
-      position: fixed; bottom: 72px; left: 14px; right: 14px;
+      position: fixed; bottom: 70px; left: 14px; right: 14px;
       max-width: 540px; margin: 0 auto;
-      background: rgba(11, 17, 42, 0.72);
+      background: rgba(12, 19, 44, 0.78);
       border: 1px solid rgba(255, 226, 145, 0.36);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 28px rgba(140, 170, 255, 0.16);
-      backdrop-filter: blur(14px);
-      border-radius: 18px; padding: 13px 17px;
+      backdrop-filter: blur(12px);
+      border-radius: 16px; padding: 12px 16px;
       z-index: 10; pointer-events: auto;
-      opacity: 0; transform: translateY(10px);
-      transition: opacity 0.45s ease, transform 0.45s ease;
       display: none;
     }
-    #fortune-box.show { opacity: 1; transform: translateY(0); }
     #fortune-header {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       font-size: 13px; font-weight: 800; color: #ffdf85;
     }
-    #fortune-text {
-      font-size: 13px; line-height: 1.65; color: #f5f8ff; margin-top: 6px;
-    }
-    #fortune-lucky {
-      font-size: 11px; color: #b4d2ff; margin-top: 7px; letter-spacing: 0.02em;
-    }
+    #fortune-text { font-size: 13px; line-height: 1.6; color: #f5f8ff; margin-top: 6px; }
+    #fortune-lucky { font-size: 11px; color: #b4d2ff; margin-top: 6px; }
     #controls {
       position: fixed; bottom: 16px; left: 14px; right: 14px;
       display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;
@@ -77,35 +62,32 @@
     }
     button {
       pointer-events: auto;
-      background: rgba(18, 30, 66, 0.78);
-      color: #f4f7ff; border: 1px solid rgba(175, 208, 255, 0.36);
-      backdrop-filter: blur(10px);
+      background: rgba(20, 34, 74, 0.84);
+      color: #f4f7ff; border: 1px solid rgba(170, 204, 255, 0.38);
       border-radius: 999px; padding: 10px 18px; font-size: 13px; font-weight: 700;
-      cursor: pointer; transition: transform 0.15s ease, box-shadow 0.25s ease, background 0.25s ease;
+      cursor: pointer;
     }
-    button:hover { box-shadow: 0 0 16px rgba(130, 175, 255, 0.35); }
-    button:active { transform: scale(0.96); }
+    button:active { transform: scale(0.97); }
     button.primary {
-      background: linear-gradient(135deg, rgba(78, 124, 255, 0.92), rgba(145, 88, 255, 0.92));
-      border: 1px solid rgba(225, 215, 255, 0.45);
-      box-shadow: 0 0 22px rgba(112, 118, 255, 0.45);
+      background: linear-gradient(135deg, #4778ff, #8b5cf6);
+      border: none;
+      box-shadow: 0 0 18px rgba(110, 120, 255, 0.4);
     }
   </style>
 </head>
 <body>
   <div id="canvas-wrap"></div>
-  <div id="vignette"></div>
 
   <div id="hud">
     <div class="panel">
-      <div class="label">NIGHT SKY ATELIER</div>
+      <div class="label">3D CONSTELLATION & FORTUNE</div>
       <div class="sub" id="star-count">星: 0個（3〜10個推奨）</div>
-      <div class="sub">タップで星配置 / 矢印キーで視点回転</div>
+      <div class="sub">タップで配置 / 矢印キーで視点回転</div>
     </div>
     <div class="panel" style="text-align:right;">
-      <div class="label">CONSTELLATION & FORTUNE</div>
-      <div id="result-name">夜空に星を灯してね</div>
-      <div class="sub" id="result-detail">108星座から形と運勢を読み解きます</div>
+      <div class="label">RESULT</div>
+      <div id="result-name">星を置いてね</div>
+      <div class="sub" id="result-detail">108星座＋占いで判定します</div>
     </div>
   </div>
 
@@ -119,58 +101,54 @@
   </div>
 
   <div id="controls">
-    <button class="primary" id="btn-judge">星座と占いを結ぶ</button>
+    <button class="primary" id="btn-judge">星座＆占いを判定</button>
     <button id="btn-undo">1つ戻す</button>
-    <button id="btn-clear">夜空をクリア</button>
+    <button id="btn-clear">リセット</button>
   </div>
 
   <script>
-    // --- Web Audio API（澄んだ鈴・和音サウンド） ---
     let audioCtx = null;
     function getAudio() {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === "suspended") audioCtx.resume();
       return audioCtx;
     }
-    function playStarSound(index) {
+    function playStarTone(idx) {
       try {
         const ctx = getAudio();
-        const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
-        const freq = scale[index % scale.length];
+        const notes = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        osc.frequency.setValueAtTime(notes[idx % notes.length], ctx.currentTime);
         gain.gain.setValueAtTime(0.09, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + 0.45);
+        gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + 0.4);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start();
-        osc.stop(ctx.currentTime + 0.46);
+        osc.stop(ctx.currentTime + 0.42);
       } catch (_) {}
     }
-    function playRevealChord() {
+    function playChordTone() {
       try {
         const ctx = getAudio();
-        const notes = [523.25, 659.25, 783.99, 987.77];
-        notes.forEach((freq, i) => {
+        [523.25, 659.25, 783.99, 987.77].forEach((freq, i) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = "triangle";
-          const start = ctx.currentTime + i * 0.06;
-          osc.frequency.setValueAtTime(freq, start);
-          gain.gain.setValueAtTime(0.001, start);
-          gain.gain.linearRampToValueAtTime(0.065, start + 0.04);
-          gain.gain.exponentialRampToValueAtTime(0.0008, start + 0.9);
+          const t = ctx.currentTime + i * 0.055;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.065, t + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.85);
           osc.connect(gain);
           gain.connect(ctx.destination);
-          osc.start(start);
-          osc.stop(start + 0.92);
+          osc.start(t);
+          osc.stop(t + 0.88);
         });
       } catch (_) {}
     }
 
-    // --- 108星座と占いデータ ---
     const BASE_CONSTELLATIONS = [
       { name: "さんかく座", aspect: "balanced", pts: [[0, 0.85], [-0.85, -0.7], [0.85, -0.7]], fortune: "迷っていた3つの選択肢がスッと1つに絞れる日。直感で最初に浮かんだ案を選ぶと吉！" },
       { name: "カモメ座", aspect: "wide", pts: [[-1.0, 0.25], [-0.45, -0.2], [0.0, 0.05], [0.45, -0.2], [1.0, 0.25]], fortune: "フットワークが軽くなり新しい風が吹く予感。少し遠回りでも気の向く方へ動くと幸運あり。" },
@@ -253,7 +231,7 @@
     const LUCKY_ITEMS = ["星型のアイテム", "お気に入りのマグカップ", "イヤホン", "ノートとペン", "冷たいドリンク", "スマホの壁紙変更", "甘いお菓子", "キーホルダー"];
     const FORTUNE_RANKS = ["総合運 ★★★★★（超大吉）", "総合運 ★★★★★（大吉）", "総合運 ★★★★☆（中吉）", "総合運 ★★★★☆（吉）"];
 
-    function build108Constellations() {
+    function build108() {
       const list = [];
       for (let i = 0; i < BASE_CONSTELLATIONS.length; i++) {
         const b = BASE_CONSTELLATIONS[i];
@@ -291,7 +269,7 @@
       return list.slice(0, 108);
     }
 
-    const CONSTELLATIONS = build108Constellations();
+    const CONSTELLATIONS = build108();
     const recentHistory = [];
 
     function getRatio(pts) {
@@ -369,8 +347,7 @@
         for (let i = 0; i < 10; i++) {
           diff += Math.hypot(userNorm[i][0] - cNorm[i][0], userNorm[i][1] - cNorm[i][1]);
         }
-        const tinyJitter = Math.random() * 0.04;
-        return { constellation: c, score: diff / 10 + tinyJitter };
+        return { constellation: c, score: diff / 10 + Math.random() * 0.04 };
       }).sort((a, b) => a.score - b.score);
 
       const topSlice = scored.slice(0, Math.min(5, scored.length));
@@ -383,12 +360,11 @@
       return { constellation: picked.constellation, confidence, userAspect };
     }
 
-    // --- Three.js 夜空＆演出シーン ---
     const wrap = document.getElementById("canvas-wrap");
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 120);
     let yaw = 0, pitch = 0.1, dist = 9.5;
-    let activeThemeHex = 0xffe699;
+    let activeHex = 0xffe594;
 
     function updateCam() {
       camera.position.x = dist * Math.cos(pitch) * Math.sin(yaw);
@@ -403,59 +379,31 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     wrap.appendChild(renderer.domElement);
 
-    // 夜空の星屑＆天の川粒子
-    const starFieldGeo = new THREE.BufferGeometry();
-    const starCount = 1100;
-    const starFieldPos = new Float32Array(starCount * 3);
-    const starFieldColors = new Float32Array(starCount * 3);
-    const palette = [new THREE.Color(0xc8deff), new THREE.Color(0xffe8b0), new THREE.Color(0xd7c4ff)];
-    for (let i = 0; i < starCount; i++) {
-      starFieldPos[i * 3] = (Math.random() - 0.5) * 52;
-      starFieldPos[i * 3 + 1] = (Math.random() - 0.5) * 42;
-      starFieldPos[i * 3 + 2] = -4 - Math.random() * 45;
-      const col = palette[i % palette.length];
-      starFieldColors[i * 3] = col.r;
-      starFieldColors[i * 3 + 1] = col.g;
-      starFieldColors[i * 3 + 2] = col.b;
+    const bgGeo = new THREE.BufferGeometry();
+    const bgCount = 950;
+    const bgPos = new Float32Array(bgCount * 3);
+    const bgCols = new Float32Array(bgCount * 3);
+    const cols = [new THREE.Color(0xc8deff), new THREE.Color(0xffe8b0), new THREE.Color(0xd7c4ff)];
+    for (let i = 0; i < bgCount; i++) {
+      bgPos[i * 3] = (Math.random() - 0.5) * 48;
+      bgPos[i * 3 + 1] = (Math.random() - 0.5) * 40;
+      bgPos[i * 3 + 2] = -4 - Math.random() * 42;
+      const c = cols[i % cols.length];
+      bgCols[i * 3] = c.r; bgCols[i * 3 + 1] = c.g; bgCols[i * 3 + 2] = c.b;
     }
-    starFieldGeo.setAttribute("position", new THREE.BufferAttribute(starFieldPos, 3));
-    starFieldGeo.setAttribute("color", new THREE.BufferAttribute(starFieldColors, 3));
-    const starField = new THREE.Points(
-      starFieldGeo,
-      new THREE.PointsMaterial({ size: 0.16, vertexColors: true, transparent: true, opacity: 0.85 })
-    );
-    scene.add(starField);
+    bgGeo.setAttribute("position", new THREE.BufferAttribute(bgPos, 3));
+    bgGeo.setAttribute("color", new THREE.BufferAttribute(bgCols, 3));
+    const bgPoints = new THREE.Points(bgGeo, new THREE.PointsMaterial({ size: 0.15, vertexColors: true, transparent: true, opacity: 0.85 }));
+    scene.add(bgPoints);
 
-    // 流れ星メッシュ
-    const shootingGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(-2.6, 1.1, 0)
-    ]);
-    const shootingStar = new THREE.Line(
-      shootingGeo,
-      new THREE.LineBasicMaterial({ color: 0xfff4cc, transparent: true, opacity: 0 })
-    );
-    scene.add(shootingStar);
-    let shootingActive = false;
-    let shootingTimer = 2.5;
-    let shootingProgress = 0;
-    let shootingOrigin = new THREE.Vector3(6, 3, -6);
-
-    function triggerShootingStar() {
-      shootingOrigin.set(2 + Math.random() * 8, 1.5 + Math.random() * 4.5, -5 - Math.random() * 8);
-      shootingProgress = 0;
-      shootingActive = true;
-    }
-
-    // 星座配置面のうっすらした枠
     const guide = new THREE.Mesh(
-      new THREE.PlaneGeometry(8.6, 6.2),
-      new THREE.MeshBasicMaterial({ color: 0x4b6cb7, transparent: true, opacity: 0.08, side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(8.5, 6.2),
+      new THREE.MeshBasicMaterial({ color: 0x3b5998, transparent: true, opacity: 0.08, side: THREE.DoubleSide })
     );
     scene.add(guide);
 
     const meshes = [];
-    const halos = [];
+    const rings = [];
     const points3D = [];
     let line = null;
 
@@ -463,15 +411,15 @@
       if (line) scene.remove(line);
       if (points3D.length < 2) return;
       const geo = new THREE.BufferGeometry().setFromPoints(points3D);
-      line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: activeThemeHex }));
+      line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: activeHex }));
       scene.add(line);
     }
 
-    function updateCounter() {
+    function updateCount() {
       document.getElementById("star-count").textContent = `星: ${points3D.length}個（3〜10個推奨）`;
     }
 
-    function placeStar(clientX, clientY) {
+    function addStar(clientX, clientY) {
       if (points3D.length >= 10) return;
       const ndc = new THREE.Vector2(
         (clientX / window.innerWidth) * 2 - 1,
@@ -487,32 +435,31 @@
       hit.z = 0;
 
       const m = new THREE.Mesh(
-        new THREE.SphereGeometry(0.19, 20, 20),
-        new THREE.MeshBasicMaterial({ color: 0xfff6c4 })
+        new THREE.SphereGeometry(0.18, 18, 18),
+        new THREE.MeshBasicMaterial({ color: 0xfff5c0 })
       );
       m.position.copy(hit);
       scene.add(m);
       meshes.push(m);
 
-      // 星を置いた瞬間の光の輪（ハロー）
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.22, 0.32, 24),
-        new THREE.MeshBasicMaterial({ color: activeThemeHex, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+        new THREE.RingGeometry(0.21, 0.3, 24),
+        new THREE.MeshBasicMaterial({ color: activeHex, transparent: true, opacity: 0.7, side: THREE.DoubleSide })
       );
       ring.position.copy(hit);
       ring.userData.born = performance.now();
       scene.add(ring);
-      halos.push(ring);
+      rings.push(ring);
 
       points3D.push(hit.clone());
       rebuildLine();
-      updateCounter();
-      playStarSound(points3D.length - 1);
+      updateCount();
+      playStarTone(points3D.length - 1);
     }
 
     renderer.domElement.addEventListener("pointerdown", (e) => {
       if (e.button !== undefined && e.button !== 0) return;
-      placeStar(e.clientX, e.clientY);
+      addStar(e.clientX, e.clientY);
     });
 
     window.addEventListener("keydown", (e) => {
@@ -525,66 +472,51 @@
     });
 
     document.getElementById("btn-undo").addEventListener("click", () => {
-      const m = meshes.pop();
-      if (m) scene.remove(m);
-      const r = halos.pop();
-      if (r) scene.remove(r);
+      const m = meshes.pop(); if (m) scene.remove(m);
+      const r = rings.pop(); if (r) scene.remove(r);
       points3D.pop();
       rebuildLine();
-      updateCounter();
-      playStarSound(0);
+      updateCount();
+      playStarTone(0);
     });
 
     document.getElementById("btn-clear").addEventListener("click", () => {
       meshes.forEach((m) => scene.remove(m));
-      halos.forEach((r) => scene.remove(r));
-      meshes.length = 0;
-      halos.length = 0;
-      points3D.length = 0;
-      activeThemeHex = 0xffe699;
+      rings.forEach((r) => scene.remove(r));
+      meshes.length = 0; rings.length = 0; points3D.length = 0;
+      activeHex = 0xffe594;
       rebuildLine();
-      updateCounter();
-      document.getElementById("result-name").textContent = "夜空に星を灯してね";
-      document.getElementById("result-name").style.color = "#ffe699";
-      document.getElementById("result-detail").textContent = "108星座から形と運勢を読み解きます";
-      const box = document.getElementById("fortune-box");
-      box.classList.remove("show");
-      box.style.display = "none";
-      triggerShootingStar();
+      updateCount();
+      document.getElementById("result-name").textContent = "星を置いてね";
+      document.getElementById("result-name").style.color = "#ffe594";
+      document.getElementById("result-detail").textContent = "108星座＋占いで判定します";
+      document.getElementById("fortune-box").style.display = "none";
     });
 
     document.getElementById("btn-judge").addEventListener("click", () => {
       if (points3D.length < 3) {
-        document.getElementById("result-name").textContent = "星を3個以上灯してね";
+        document.getElementById("result-name").textContent = "星を3個以上置いてね";
         return;
       }
-      const pts2D = points3D.map((v) => [v.x, v.y]);
-      const { constellation, confidence, userAspect } = judgeConstellation(pts2D);
+      const { constellation, confidence, userAspect } = judgeConstellation(points3D.map((v) => [v.x, v.y]));
       const aspectLabel = userAspect === "wide" ? "横長" : userAspect === "tall" ? "縦長" : "バランス型";
-
-      activeThemeHex = constellation.color;
+      activeHex = constellation.color;
       const cssHex = "#" + constellation.color.toString(16).padStart(6, "0");
 
       meshes.forEach((m) => m.material.color.setHex(constellation.color));
       if (line) line.material.color.setHex(constellation.color);
 
       const resEl = document.getElementById("result-name");
-      resEl.textContent = `✦ ${constellation.name}`;
+      resEl.textContent = `★ ${constellation.name}`;
       resEl.style.color = cssHex;
-      resEl.style.textShadow = `0 0 18px ${cssHex}, 0 0 36px rgba(160, 190, 255, 0.45)`;
-      document.getElementById("result-detail").textContent = `${aspectLabel}の軌跡 / 調和度 ${confidence}%`;
+      document.getElementById("result-detail").textContent = `${aspectLabel} / 一致度 ${confidence}%`;
 
-      document.getElementById("fortune-title").textContent = `✧ ${constellation.name}の星占い`;
+      document.getElementById("fortune-title").textContent = `🔮 ${constellation.name}の占い`;
       document.getElementById("fortune-rank").textContent = constellation.rank;
       document.getElementById("fortune-text").textContent = constellation.fortune;
       document.getElementById("fortune-lucky").textContent = `ラッキーカラー：${constellation.luckyColor} ／ ラッキーアイテム：${constellation.luckyItem}`;
-
-      const box = document.getElementById("fortune-box");
-      box.style.display = "block";
-      requestAnimationFrame(() => box.classList.add("show"));
-
-      triggerShootingStar();
-      playRevealChord();
+      document.getElementById("fortune-box").style.display = "block";
+      playChordTone();
     });
 
     window.addEventListener("resize", () => {
@@ -593,53 +525,26 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    let prevTime = performance.now();
+    let last = performance.now();
     function loop(now) {
       requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - prevTime) / 1000);
-      prevTime = now;
-
-      starField.rotation.y += dt * 0.012;
-      starField.rotation.x += dt * 0.004;
-
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      bgPoints.rotation.y += dt * 0.01;
       meshes.forEach((m, i) => {
-        const pulse = 1 + Math.sin(now * 0.0045 + i * 0.9) * 0.16;
-        m.scale.setScalar(pulse);
+        m.scale.setScalar(1 + Math.sin(now * 0.0045 + i) * 0.15);
       });
-
-      for (let i = halos.length - 1; i >= 0; i--) {
-        const h = halos[i];
-        const age = (now - h.userData.born) / 1000;
-        if (age > 1.2) {
-          scene.remove(h);
-          halos.splice(i, 1);
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const r = rings[i];
+        const age = (now - r.userData.born) / 1000;
+        if (age > 1.1) {
+          scene.remove(r);
+          rings.splice(i, 1);
         } else {
-          h.scale.setScalar(1 + age * 2.2);
-          h.material.opacity = Math.max(0, 0.75 * (1 - age / 1.2));
+          r.scale.setScalar(1 + age * 2);
+          r.material.opacity = Math.max(0, 0.7 * (1 - age / 1.1));
         }
       }
-
-      if (!shootingActive) {
-        shootingTimer -= dt;
-        if (shootingTimer <= 0) {
-          triggerShootingStar();
-          shootingTimer = 4.5 + Math.random() * 5.5;
-        }
-      } else {
-        shootingProgress += dt * 1.45;
-        if (shootingProgress >= 1) {
-          shootingActive = false;
-          shootingStar.material.opacity = 0;
-        } else {
-          shootingStar.position.set(
-            shootingOrigin.x - shootingProgress * 9.5,
-            shootingOrigin.y - shootingProgress * 4.2,
-            shootingOrigin.z
-          );
-          shootingStar.material.opacity = Math.sin(shootingProgress * Math.PI) * 0.85;
-        }
-      }
-
       renderer.render(scene, camera);
     }
     requestAnimationFrame(loop);
