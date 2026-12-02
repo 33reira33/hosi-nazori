@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#070b19" />
+  <meta name="theme-color" content="#060916" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>3D AI Constellation Maker</title>
+  <title>3D AI Constellation Maker & Fortune (108星座占い)</title>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: #070b19; color: #f4f7ff;
+      overflow: hidden; background: #060916; color: #f4f7ff;
       font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif;
       touch-action: none;
     }
@@ -20,20 +20,40 @@
     #hud {
       position: fixed; top: 12px; left: 12px; right: 12px;
       display: flex; justify-content: space-between; align-items: flex-start;
-      pointer-events: none; gap: 8px; z-index: 10;
+      gap: 8px; z-index: 10; pointer-events: none;
     }
     .panel {
-      background: rgba(12, 19, 42, 0.78);
-      border: 1px solid rgba(155, 190, 255, 0.25);
+      background: rgba(11, 18, 40, 0.84);
+      border: 1px solid rgba(155, 195, 255, 0.28);
       backdrop-filter: blur(8px);
       border-radius: 14px; padding: 10px 14px;
       pointer-events: auto;
     }
-    .title { font-size: 14px; font-weight: 700; letter-spacing: 0.04em; color: #9ec5ff; }
-    .sub { font-size: 12px; color: #dbe7ff; margin-top: 2px; }
-    #result-badge {
-      font-size: 16px; font-weight: 800; color: #ffe28a;
-      text-shadow: 0 0 12px rgba(255, 215, 110, 0.45);
+    .label { font-size: 11px; color: #9ec5ff; font-weight: 700; letter-spacing: 0.05em; }
+    .sub { font-size: 12px; color: #dce7ff; margin-top: 3px; }
+    #result-name {
+      font-size: 18px; font-weight: 800; color: #ffe38e;
+      margin-top: 2px; text-shadow: 0 0 12px rgba(255, 220, 120, 0.4);
+    }
+    #fortune-box {
+      position: fixed; bottom: 68px; left: 12px; right: 12px;
+      max-width: 540px; margin: 0 auto;
+      background: rgba(16, 24, 54, 0.88);
+      border: 1px solid rgba(255, 224, 130, 0.42);
+      backdrop-filter: blur(10px);
+      border-radius: 16px; padding: 12px 16px;
+      z-index: 10; pointer-events: auto;
+      display: none;
+    }
+    #fortune-header {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 13px; font-weight: 800; color: #ffd970;
+    }
+    #fortune-text {
+      font-size: 13px; line-height: 1.5; color: #f4f7ff; margin-top: 6px;
+    }
+    #fortune-lucky {
+      font-size: 11px; color: #a7cbff; margin-top: 6px;
     }
     #controls {
       position: fixed; bottom: 16px; left: 12px; right: 12px;
@@ -42,13 +62,16 @@
     }
     button {
       pointer-events: auto;
-      background: rgba(28, 46, 92, 0.88);
-      color: #fff; border: 1px solid rgba(165, 200, 255, 0.4);
-      border-radius: 999px; padding: 10px 16px; font-size: 13px; font-weight: 700;
+      background: rgba(25, 42, 86, 0.9);
+      color: #fff; border: 1px solid rgba(165, 200, 255, 0.42);
+      border-radius: 999px; padding: 10px 18px; font-size: 13px; font-weight: 700;
       cursor: pointer;
     }
     button:active { transform: scale(0.97); }
-    button.primary { background: linear-gradient(135deg, #3b6ef6, #7a4df0); border: none; }
+    button.primary {
+      background: linear-gradient(135deg, #3b6ef6, #7a4df0);
+      border: none;
+    }
   </style>
 </head>
 <body>
@@ -56,26 +79,36 @@
 
   <div id="hud">
     <div class="panel">
-      <div class="title">3D AI CONSTELLATION MAKER</div>
-      <div class="sub" id="star-count">星の数: 0 / 3〜8個で判定可能</div>
+      <div class="label">STAR PLACEMENT</div>
+      <div class="sub" id="star-count">星: 0個（3〜10個推奨）</div>
+      <div class="sub">登録星座: 108種類＋星座占い</div>
     </div>
     <div class="panel" style="text-align:right;">
-      <div class="title">AI 星座判定</div>
-      <div id="result-badge">星を置いてね</div>
-      <div class="sub" id="score-info">タップで星配置・矢印キーで視点回転</div>
+      <div class="label">AI CONSTELLATION</div>
+      <div id="result-name">星を置いてね</div>
+      <div class="sub" id="result-detail">タップで配置・矢印キーで視点回転</div>
     </div>
+  </div>
+
+  <div id="fortune-box">
+    <div id="fortune-header">
+      <span id="fortune-title">本日の星座占い</span>
+      <span id="fortune-rank">総合運 ★★★★★</span>
+    </div>
+    <div id="fortune-text"></div>
+    <div id="fortune-lucky"></div>
   </div>
 
   <div id="controls">
-    <button class="primary" id="btn-judge">AIで星座を判定</button>
+    <button class="primary" id="btn-judge">星座＆占いを判定</button>
     <button id="btn-undo">1つ戻す</button>
-    <button id="btn-clear">リセット</button>
+    <button id="btn-clear">全消去</button>
   </div>
 
   <script>
-    // --- 効果音（Web Audio API） ---
+    // --- Web Audio API 効果音 ---
     let audioCtx = null;
-    function playTone(freq = 520, duration = 0.14, type = "sine") {
+    function beep(freq = 520, dur = 0.13, type = "sine") {
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === "suspended") audioCtx.resume();
@@ -83,99 +116,190 @@
         const gain = audioCtx.createGain();
         osc.type = type;
         osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        gain.gain.setValueAtTime(0.11, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         osc.start();
-        osc.stop(audioCtx.currentTime + duration);
+        osc.stop(audioCtx.currentTime + dur);
       } catch (_) {}
     }
 
-    // --- 星座テンプレート群（カモメ座に偏らないよう多様な形状を定義） ---
-    const CONSTELLATIONS = [
-      {
-        name: "カモメ座",
-        points: [[-1.0, 0.35], [-0.45, -0.15], [0.0, 0.1], [0.45, -0.15], [1.0, 0.35]],
-        edges: [[0, 1], [1, 2], [2, 3], [3, 4]],
-        bias: 1.18 // 出やすくなりすぎないよう少し抑える補正
-      },
-      {
-        name: "オリオン座",
-        points: [[-0.65, 0.9], [0.65, 0.85], [-0.22, 0.08], [0.0, 0.0], [0.22, -0.08], [-0.6, -0.9], [0.6, -0.85]],
-        edges: [[0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6]],
-        bias: 0.95
-      },
-      {
-        name: "北斗七星",
-        points: [[-0.95, 0.45], [-0.52, 0.52], [-0.15, 0.32], [0.15, 0.02], [0.62, 0.12], [0.95, -0.38], [0.45, -0.52]],
-        edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]],
-        bias: 0.95
-      },
-      {
-        name: "カシオペア座",
-        points: [[-0.95, 0.45], [-0.45, -0.35], [0.0, 0.25], [0.48, -0.4], [0.95, 0.5]],
-        edges: [[0, 1], [1, 2], [2, 3], [3, 4]],
-        bias: 0.96
-      },
-      {
-        name: "はくちょう座",
-        points: [[0.0, 0.95], [0.0, 0.2], [0.0, -0.85], [-0.85, 0.15], [0.85, 0.15]],
-        edges: [[0, 1], [1, 2], [3, 1], [1, 4]],
-        bias: 0.96
-      },
-      {
-        name: "さそり座",
-        points: [[-0.75, 0.7], [-0.45, 0.35], [-0.2, -0.15], [0.1, -0.55], [0.55, -0.5], [0.82, -0.1], [0.65, 0.35]],
-        edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]],
-        bias: 0.96
-      },
-      {
-        name: "おおぐま・わし座",
-        points: [[-0.8, 0.0], [0.0, 0.75], [0.8, 0.0], [0.0, -0.75]],
-        edges: [[0, 1], [1, 2], [2, 3], [3, 0]],
-        bias: 0.95
-      },
-      {
-        name: "さんかく座",
-        points: [[0.0, 0.85], [-0.85, -0.65], [0.85, -0.65]],
-        edges: [[0, 1], [1, 2], [2, 0]],
-        bias: 0.95
-      }
+    // --- 108星座と占いデータ ---
+    const BASE_CONSTELLATIONS = [
+      { name: "さんかく座", aspect: "balanced", pts: [[0, 0.85], [-0.85, -0.7], [0.85, -0.7]], fortune: "迷っていた3つの選択肢がスッと1つに絞れる日。直感で最初に浮かんだ案を選ぶと吉！" },
+      { name: "カモメ座", aspect: "wide", pts: [[-1.0, 0.25], [-0.45, -0.2], [0.0, 0.05], [0.45, -0.2], [1.0, 0.25]], fortune: "フットワークが軽くなり新しい風が吹く予感。少し遠回りでも気の向く方へ動くと幸運あり。" },
+      { name: "カシオペア座", aspect: "wide", pts: [[-0.95, 0.45], [-0.48, -0.35], [0.0, 0.25], [0.48, -0.35], [0.95, 0.45]], fortune: "存在感がキラリと光るタイミング。自信を持ってアイデアを口にすると周りの協力が集まります。" },
+      { name: "はくちょう座", aspect: "tall", pts: [[0.0, 0.95], [0.0, 0.2], [0.0, -0.9], [-0.8, 0.15], [0.8, 0.15]], fortune: "優雅なマイペースが運気を呼び込む日。焦らず丁寧に仕上げた作業が高く評価されそう。" },
+      { name: "ペガスス四辺形", aspect: "balanced", pts: [[-0.75, 0.75], [0.75, 0.75], [0.75, -0.75], [-0.75, -0.75]], fortune: "土台がしっかり固まる安定運。新しい計画やルール作りを始めるのにぴったりの一日です。" },
+      { name: "北斗七星", aspect: "wide", pts: [[-0.95, 0.45], [-0.52, 0.52], [-0.15, 0.3], [0.15, 0.0], [0.62, 0.1], [0.95, -0.4], [0.45, -0.52]], fortune: "道しるべが見つかる大吉運！迷ったときは基本に立ち返ると一気にゴールへ近づけます。" },
+      { name: "オリオン座", aspect: "tall", pts: [[-0.65, 0.9], [0.65, 0.85], [-0.22, 0.08], [0.0, 0.0], [0.22, -0.08], [-0.6, -0.9], [0.6, -0.85]], fortune: "勝負運と行動力が最高潮！難しいチャレンジほど燃えて、見事な突破口を切り開けます。" },
+      { name: "しし座", aspect: "balanced", pts: [[-0.8, 0.55], [-0.45, 0.75], [-0.25, 0.35], [-0.5, 0.0], [0.25, 0.1], [0.85, -0.35]], fortune: "主役運が到来中！思い切った決断や遊び心のある提案が周囲を明るく盛り上げます。" },
+      { name: "さそり座", aspect: "tall", pts: [[0.15, 0.9], [0.0, 0.55], [-0.2, 0.15], [-0.1, -0.35], [0.35, -0.75], [0.78, -0.55], [0.65, -0.15]], fortune: "集中力が驚くほど高まる日。ひとつのことを深掘りすると隠れたお宝や名案を発見できそう。" },
+      { name: "わし座", aspect: "wide", pts: [[-0.95, 0.2], [-0.35, 0.05], [0.0, 0.35], [0.35, 0.05], [0.95, -0.15], [0.1, -0.55]], fortune: "高い視点から全体を見渡せる日。小さなトラブルに動じず進めば思い通りの結果に！" },
+      { name: "こと座", aspect: "balanced", pts: [[0.0, 0.85], [-0.35, 0.2], [0.35, 0.2], [-0.3, -0.55], [0.3, -0.55]], fortune: "センスと感性が冴えわたるクリエイティブ運。音楽やアートに触れるとさらに運気アップ。" },
+      { name: "みなみじゅうじ座", aspect: "tall", pts: [[0.0, 0.95], [0.0, -0.95], [-0.65, 0.1], [0.65, 0.1]], fortune: "大切な人との絆や約束が力をくれる日。素直な感謝を一言伝えると嬉しい返信が返ってきます。" },
+      { name: "ふたご座", aspect: "tall", pts: [[-0.45, 0.9], [-0.55, 0.1], [-0.4, -0.85], [0.45, 0.85], [0.55, 0.05], [0.4, -0.9]], fortune: "情報運＆トーク運が絶好調！面白いニュースや会話の中から次のひらめきが生まれます。" },
+      { name: "おうし座", aspect: "wide", pts: [[-0.95, 0.65], [-0.9, -0.55], [-0.2, 0.05], [0.35, 0.15], [0.85, 0.0]], fortune: "おいしいものや心地よい空間が幸運の鍵。五感を満たすとやる気と金運がじんわり上昇！" },
+      { name: "おひつじ座", aspect: "wide", pts: [[-0.9, 0.25], [-0.25, 0.15], [0.35, -0.1], [0.9, -0.35]], fortune: "スタートダッシュに最適な日！思いついたら即行動することで誰よりも早くチャンスを掴めます。" },
+      { name: "かに座", aspect: "balanced", pts: [[0.0, 0.8], [0.0, 0.0], [-0.7, -0.65], [0.7, -0.65]], fortune: "身近な場所や仲間との時間にほっとする幸運あり。優しい気配りが巡り巡って自分に戻ってきます。" },
+      { name: "おとめ座", aspect: "wide", pts: [[-0.95, -0.3], [-0.45, 0.25], [0.1, 0.45], [0.55, 0.0], [0.95, -0.55]], fortune: "細かい気配りと整理整頓がツキを呼ぶ日。身の回りをスッキリさせると良い知らせが舞い込みます。" },
+      { name: "てんびん座", aspect: "balanced", pts: [[-0.75, 0.55], [0.75, 0.55], [-0.55, -0.55], [0.55, -0.55], [0.0, 0.0]], fortune: "絶妙なバランス感覚が光る日。対人関係がスムーズに進み、素敵な出会いや紹介にも期待大。" },
+      { name: "いて座", aspect: "tall", pts: [[-0.45, 0.85], [0.35, 0.55], [-0.2, 0.1], [0.55, -0.25], [-0.35, -0.85]], fortune: "冒険心が幸運の扉を開く日！いつもと違うルートや新しいジャンルに挑戦すると大当たり。" },
+      { name: "やぎ座", aspect: "wide", pts: [[-0.95, 0.45], [-0.25, -0.45], [0.45, -0.35], [0.95, 0.35]], fortune: "コツコツ積み重ねた努力が実を結ぶ達成運。目標を紙に書き出すと実現スピードが加速します。" },
+      { name: "みずがめ座", aspect: "wide", pts: [[-0.9, 0.5], [-0.35, 0.35], [0.15, 0.45], [0.65, 0.15], [0.92, -0.35]], fortune: "ユニークな発想が周囲を驚かせる日！常識にとらわれない自由なアイデアほど大成功の予感。" },
+      { name: "うお座", aspect: "wide", pts: [[-0.95, 0.55], [-0.35, 0.15], [0.1, -0.15], [0.55, 0.35], [0.95, 0.7]], fortune: "イマジネーションと優しさが広がる日。夢や憧れを語ると応援してくれる人が現れます。" },
+      { name: "アンドロメダ座", aspect: "wide", pts: [[-0.95, -0.45], [-0.3, -0.05], [0.35, 0.25], [0.95, 0.55]], fortune: "長い目で見たチャンスが育つ日。今は準備や種まきを楽しむことで大きな実りにつながります。" },
+      { name: "ペルセウス座", aspect: "tall", pts: [[0.0, 0.9], [-0.25, 0.35], [0.35, 0.1], [-0.45, -0.35], [0.25, -0.85]], fortune: "ピンチをチャンスに変える逆転運！勇気を出して一歩踏み出せばスッキリ解決します。" },
+      { name: "ぎょしゃ座", aspect: "balanced", pts: [[0.0, 0.85], [-0.75, 0.25], [-0.55, -0.7], [0.55, -0.7], [0.75, 0.25]], fortune: "物事のコントロールがうまくいく日。忙しい予定もゲーム感覚で楽しくクリアできそう！" },
+      { name: "おおぐま座", aspect: "wide", pts: [[-0.95, 0.4], [-0.4, 0.48], [0.1, 0.25], [0.55, 0.15], [0.95, -0.35], [0.45, -0.45]], fortune: "頼もしさと包容力がアップする日。周囲から頼られたことに応えると運気が大きく上昇！" },
+      { name: "こぐま座", aspect: "tall", pts: [[0.0, 0.9], [0.15, 0.4], [-0.1, 0.0], [0.35, -0.4], [-0.35, -0.85]], fortune: "小さなラッキーが連続するほっこり運。お気に入りの飲み物で一息つくとさらに良い発想が！" },
+      { name: "りゅう座", aspect: "wide", pts: [[-0.95, 0.55], [-0.4, 0.65], [0.05, 0.2], [-0.25, -0.25], [0.35, -0.6], [0.9, -0.35]], fortune: "秘めたエネルギーが目を覚ます日。スケール大きく目標を描くと一気に流れが変わります。" },
+      { name: "きりん座", aspect: "tall", pts: [[0.1, 0.95], [-0.15, 0.45], [0.2, 0.0], [-0.2, -0.45], [0.15, -0.9]], fortune: "一歩先を見通す先見の明が冴える日。早めの準備や連絡が思わぬラッキーを引き寄せます。" },
+      { name: "いるか座", aspect: "balanced", pts: [[-0.65, 0.25], [-0.15, 0.55], [0.35, 0.2], [0.65, -0.35], [0.05, -0.45]], fortune: "遊び心とユーモアが幸運の鍵！肩の力を抜いて楽しむほど面白い出来事が舞い込みます。" },
+      { name: "とかげ座", aspect: "tall", pts: [[0.0, 0.9], [0.25, 0.3], [-0.2, -0.25], [0.15, -0.85]], fortune: "環境への適応力がバツグンな日。急な予定変更も軽やかに乗りこなして好印象をゲット！" },
+      { name: "うさぎ座", aspect: "balanced", pts: [[-0.6, 0.5], [0.0, 0.75], [0.6, 0.45], [0.35, -0.55], [-0.35, -0.55]], fortune: "軽やかなジャンプアップ運！気になることへピョンと飛び込んでみると嬉しい発見あり。" },
+      { name: "いっかくじゅう座", aspect: "tall", pts: [[0.0, 0.95], [0.0, 0.35], [-0.45, -0.15], [0.45, -0.15], [0.0, -0.9]], fortune: "純粋な好奇心が奇跡を呼ぶ日。好きなことに夢中になる時間が最高の幸運を引き寄せます。" },
+      { name: "くじら座", aspect: "wide", pts: [[-0.95, -0.2], [-0.35, 0.45], [0.25, 0.35], [0.75, -0.1], [0.95, -0.55]], fortune: "ゆったり構えるほど大きな幸運が寄ってくる大器晩成運。深呼吸してマイペースを貫こう。" },
+      { name: "からす座", aspect: "balanced", pts: [[-0.65, 0.65], [0.65, 0.6], [0.55, -0.65], [-0.55, -0.6]], fortune: "鋭い観察眼が冴える日。ちょっとした違和感やヒントに気づくことで先手を打てます！" },
+      { name: "うみへび座", aspect: "wide", pts: [[-0.95, 0.35], [-0.45, -0.15], [0.05, 0.15], [0.55, -0.25], [0.95, 0.2]], fortune: "粘り強さが光るロングラン運。途中で諦めず続けることで最後に一番いい場面がやってきます。" },
+      { name: "ケンタウルス座", aspect: "wide", pts: [[-0.9, -0.35], [-0.25, 0.35], [0.35, 0.45], [0.9, -0.15], [0.45, -0.6]], fortune: "知性と行動力のバランスが最高の日！頭で考えたことをすぐ形にすると周囲から絶賛されます。" },
+      { name: "みなみのうお座", aspect: "balanced", pts: [[-0.6, 0.55], [0.6, 0.55], [0.3, -0.6], [-0.3, -0.6]], fortune: "流れに身を任せることでベストな場所へ運ばれる日。水分補給とリラックスが開運ポイント。" },
+      { name: "ほうおう座", aspect: "wide", pts: [[-0.9, 0.25], [-0.25, 0.5], [0.35, 0.15], [0.85, -0.35]], fortune: "再挑戦やリベンジにツキがある復活運！以前うまくいかなかったことに再トライすると大成功。" },
+      { name: "くじゃく座", aspect: "tall", pts: [[0.0, 0.9], [-0.35, 0.25], [0.35, 0.25], [0.0, -0.85]], fortune: "華やかな魅力が引き立つ日。お気に入りの服やアイテムを身につけると気分も運気も急上昇！" },
+      { name: "つる座", aspect: "wide", pts: [[-0.95, 0.35], [-0.25, 0.05], [0.35, -0.25], [0.95, -0.45]], fortune: "嬉しい便りや吉報が舞い込みやすい日。スマホやメールの通知をこまめにチェックしてみて。" },
+      { name: "きょしちょう座", aspect: "balanced", pts: [[0.0, 0.8], [-0.7, 0.0], [0.0, -0.8], [0.7, 0.0]], fortune: "カラフルで楽しい出来事が集まる日。明るい色を取り入れるとさらにハッピーな展開に！" },
+      { name: "レチクル座", aspect: "balanced", pts: [[-0.65, 0.65], [0.65, 0.65], [0.65, -0.65], [-0.65, -0.65], [0.0, 0.0]], fortune: "狙ったターゲットをピタリと射抜く精密運！細かい作業やゲームでハイスコアが出せそう。" },
+      { name: "コンパス座", aspect: "tall", pts: [[0.0, 0.95], [-0.55, -0.8], [0.55, -0.8]], fortune: "進むべき方向がはっきり定まる日。自分の軸を信じて進めば迷いなくゴールに辿り着けます。" },
+      { name: "じょうぎ座", aspect: "wide", pts: [[-0.95, 0.2], [-0.3, -0.1], [0.35, 0.1], [0.95, -0.25]], fortune: "公平な判断が信頼を集める日。ルールや手順を大切にすると物事が気持ちよく整います。" },
+      { name: "ろくぶんぎ座", aspect: "balanced", pts: [[-0.65, 0.55], [0.65, 0.55], [0.0, -0.7]], fortune: "新しい知識やスキルがどんどん吸収できる学習運。気になったことはすぐ調べてみると吉！" },
+      { name: "やまねこ座", aspect: "wide", pts: [[-0.95, -0.25], [-0.4, 0.25], [0.15, -0.1], [0.65, 0.35], [0.95, 0.1]], fortune: "直感と洞察力が鋭くなる日。他の人が見落とす小さなチャンスを素早くキャッチできます。" },
+      { name: "ちょうこくぐ座", aspect: "tall", pts: [[0.0, 0.9], [-0.3, 0.1], [0.3, -0.2], [0.0, -0.9]], fortune: "ものづくり・創作運が絶好調！手を動かして形にするほど満足度の高い作品が生まれます。" },
+      { name: "かじき座", aspect: "wide", pts: [[-0.9, 0.15], [-0.2, 0.45], [0.45, 0.1], [0.95, -0.25]], fortune: "スピード感あふれる突破運！迷いを断ち切って真っすぐ進むと気持ちよく道が開けます。" },
+      { name: "とびうお座", aspect: "wide", pts: [[-0.95, -0.2], [-0.3, 0.35], [0.35, 0.25], [0.95, -0.35]], fortune: "いつもの枠を飛び越える飛躍運！ちょっと背伸びした目標にチャレンジすると大成功の予感。" },
+      { name: "ふうちょう座", aspect: "wide", pts: [[-0.9, 0.4], [-0.25, 0.1], [0.35, 0.3], [0.9, -0.35]], fortune: "自由で伸びやかな運気の日。気負わず自然体で過ごすことで素敵な偶然が重なります。" },
+      { name: "はえ座", aspect: "balanced", pts: [[-0.55, 0.6], [0.55, 0.6], [0.0, -0.75]], fortune: "小さな行動が大きな変化を生む日。後回しにしていた用事を片付けると一気に運気好転！" },
+      { name: "カメレオン座", aspect: "wide", pts: [[-0.9, -0.3], [-0.2, 0.35], [0.45, 0.2], [0.9, -0.25]], fortune: "柔軟な発想でどんな場面も楽しめる日。視点を少し変えるだけで面白い解決策が見つかります。" },
+      { name: "みずへび座", aspect: "wide", pts: [[-0.95, 0.4], [-0.35, -0.35], [0.35, 0.35], [0.95, -0.3]], fortune: "しなやかな対応力が幸運を呼ぶ日。無理に押すより流れに合わせるとスムーズに前進します。" }
     ];
 
-    let lastConstellationName = "";
-    let streakCount = 0;
+    const EXTRA_NAMES = [
+      "ペガサス", "フェニックス", "ユニコーン", "ドラゴニア", "シリウス", "ベガ", "アルタイル", "デネブ",
+      "リゲル", "アンタレス", "アルデバラン", "スピカ", "レグルス", "カノープス", "アークトゥルス", "ポラリス",
+      "プロキオン", "フォーマルハウト", "ミザール", "アルコル", "ベテルギウス", "ミラ", "プレアデス", "ヒアデス",
+      "アンドロメダ銀河", "オリオン大星雲", "かに星雲", "わし星雲", "馬頭星雲", "ばら星雲", "ふくろう星雲", "リング星雲",
+      "あひる座", "うさぎの耳座", "しろくま座", "きつね座", "ふくろう座", "ペンギン座", "くじら座のしっぽ", "ほうき星座",
+      "あまのがわ座", "おおぐまのひしゃく", "こぐまのひしゃく", "十字架座", "王冠座", "たて座", "や座", "こぎつね座",
+      "ろ座", "時計座", "顕微鏡座", "望遠鏡座", "ポンプ座", "かみのけ座", "りょうけん座", "ほ座"
+    ];
 
-    function normalizeShape(pts) {
-      const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
-      const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
-      const centered = pts.map(([x, y]) => [x - cx, y - cy]);
-      const rms = Math.sqrt(centered.reduce((s, [x, y]) => s + x * x + y * y, 0) / centered.length) || 1;
-      return centered.map(([x, y]) => [x / rms, y / rms]);
+    const EXTRA_FORTUNES = [
+      "キラキラしたひらめきが降りてくる日！思いついたアイデアはすぐメモしておくと大活躍します。",
+      "思いがけない嬉しいサプライズがありそう。笑顔でいることでさらに幸運が引き寄せられます。",
+      "直感力が冴えわたる好調日。迷ったらワクワクする方を選ぶと最高の展開になります。",
+      "周囲とのチームワークがバッチリ噛み合う日。ちょっとした一言が場の空気を明るくします。",
+      "新しいお気に入りが見つかる予感！普段チェックしないジャンルを覗いてみると大当たり。",
+      "集中力と遊び心のバランスが絶妙な日。楽しく取り組んだことがそのまま結果につながります。",
+      "運気上昇のサイン！小さな一歩でも今日始めたことは長く続く良い習慣になりそう。",
+      "心がスッキリ晴れ渡るリフレッシュ運。好きな音楽や景色に触れるとエネルギー満タンに！"
+    ];
+
+    const LUCKY_COLORS = ["スターゴールド", "ミッドナイトブルー", "オーロラグリーン", "コスモパープル", "サンライズオレンジ", "クリスタルホワイト", "ネビュラピンク", "アクアシアン"];
+    const LUCKY_ITEMS = ["星型のアイテム", "お気に入りのマグカップ", "イヤホン", "ノートとペン", "冷たいドリンク", "スマホの壁紙変更", "甘いお菓子", "キーホルダー"];
+    const FORTUNE_RANKS = ["総合運 ★★★★★（超大吉）", "総合運 ★★★★★（大吉）", "総合運 ★★★★☆（中吉）", "総合運 ★★★★☆（吉）"];
+
+    function build108Constellations() {
+      const list = [];
+      for (let i = 0; i < BASE_CONSTELLATIONS.length; i++) {
+        const b = BASE_CONSTELLATIONS[i];
+        list.push({
+          name: b.name,
+          aspect: b.aspect,
+          pts: b.pts,
+          fortune: b.fortune,
+          rank: FORTUNE_RANKS[i % FORTUNE_RANKS.length],
+          luckyColor: LUCKY_COLORS[i % LUCKY_COLORS.length],
+          luckyItem: LUCKY_ITEMS[(i * 3) % LUCKY_ITEMS.length],
+          color: new THREE.Color().setHSL(((i * 37) % 360) / 360, 0.85, 0.68).getHex()
+        });
+      }
+      for (let i = 0; i < EXTRA_NAMES.length && list.length < 108; i++) {
+        const base = BASE_CONSTELLATIONS[i % BASE_CONSTELLATIONS.length];
+        const mode = i % 3;
+        const pts = base.pts.map(([x, y], idx) => {
+          if (mode === 0) return [x * 0.92, -y * 0.92];
+          if (mode === 1) return [-x * 0.9, y * 0.95];
+          return [x * 0.88 + Math.sin(idx * 1.4) * 0.12, y * 0.88 + Math.cos(idx * 1.4) * 0.12];
+        });
+        const idxTotal = list.length;
+        list.push({
+          name: EXTRA_NAMES[i],
+          aspect: base.aspect,
+          pts,
+          fortune: EXTRA_FORTUNES[i % EXTRA_FORTUNES.length],
+          rank: FORTUNE_RANKS[idxTotal % FORTUNE_RANKS.length],
+          luckyColor: LUCKY_COLORS[(idxTotal * 5) % LUCKY_COLORS.length],
+          luckyItem: LUCKY_ITEMS[(idxTotal * 7) % LUCKY_ITEMS.length],
+          color: new THREE.Color().setHSL(((idxTotal * 43) % 360) / 360, 0.85, 0.68).getHex()
+        });
+      }
+      return list.slice(0, 108);
     }
 
-    function resamplePolyline(pts, targetCount = 12) {
-      if (pts.length === 1) return Array.from({ length: targetCount }, () => [...pts[0]]);
-      const segLens = [];
+    const CONSTELLATIONS = build108Constellations();
+    const recentHistory = [];
+
+    function getRatio(pts) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const [x, y] of pts) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+      return Math.max(0.05, maxX - minX) / Math.max(0.05, maxY - minY);
+    }
+
+    function classifyAspect(ratio) {
+      if (ratio >= 1.32) return "wide";
+      if (ratio <= 0.78) return "tall";
+      return "balanced";
+    }
+
+    function normalizeKeepAspect(pts) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const [x, y] of pts) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+      const cx = (minX + maxX) / 2;
+      const cy = (minY + maxY) / 2;
+      const span = Math.max(maxX - minX, maxY - minY, 0.05);
+      return pts.map(([x, y]) => [(x - cx) / span, (y - cy) / span]);
+    }
+
+    function samplePath(pts, count = 10) {
+      if (pts.length === 1) return Array.from({ length: count }, () => [...pts[0]]);
+      const lens = [];
       let total = 0;
       for (let i = 0; i < pts.length - 1; i++) {
         const d = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
-        segLens.push(d);
+        lens.push(d);
         total += d;
       }
-      if (total === 0) return Array.from({ length: targetCount }, () => [...pts[0]]);
+      if (total === 0) return Array.from({ length: count }, () => [...pts[0]]);
       const out = [];
-      for (let k = 0; k < targetCount; k++) {
-        const distTarget = (k / (targetCount - 1)) * total;
-        let acc = 0;
-        let idx = 0;
-        while (idx < segLens.length - 1 && acc + segLens[idx] < distTarget) {
-          acc += segLens[idx];
+      for (let i = 0; i < count; i++) {
+        const target = (i / (count - 1)) * total;
+        let acc = 0, idx = 0;
+        while (idx < lens.length - 1 && acc + lens[idx] < target) {
+          acc += lens[idx];
           idx++;
         }
-        const localLen = segLens[idx] || 1;
-        const t = Math.min(1, Math.max(0, (distTarget - acc) / localLen));
+        const seg = lens[idx] || 1;
+        const t = Math.min(1, Math.max(0, (target - acc) / seg));
         out.push([
           pts[idx][0] + (pts[idx + 1][0] - pts[idx][0]) * t,
           pts[idx][1] + (pts[idx + 1][1] - pts[idx][1]) * t
@@ -184,183 +308,169 @@
       return out;
     }
 
-    function shapeDistance(normA, normB) {
-      let sum = 0;
-      for (let i = 0; i < normA.length; i++) {
-        sum += Math.hypot(normA[i][0] - normB[i][0], normA[i][1] - normB[i][1]);
-      }
-      return sum / normA.length;
+    function judgeConstellation(rawPts) {
+      const userAspect = classifyAspect(getRatio(rawPts));
+      const userNorm = normalizeKeepAspect(samplePath(rawPts, 10));
+
+      let pool = CONSTELLATIONS.filter((c) => !recentHistory.includes(c.name));
+      if (pool.length === 0) pool = CONSTELLATIONS;
+
+      const aspectPool = pool.filter((c) => c.aspect === userAspect);
+      const candidates = aspectPool.length > 0 ? aspectPool : pool;
+
+      const scored = candidates.map((c) => {
+        const cNorm = normalizeKeepAspect(samplePath(c.pts, 10));
+        let diff = 0;
+        for (let i = 0; i < 10; i++) {
+          diff += Math.hypot(userNorm[i][0] - cNorm[i][0], userNorm[i][1] - cNorm[i][1]);
+        }
+        const tinyJitter = Math.random() * 0.04;
+        return { constellation: c, score: diff / 10 + tinyJitter };
+      }).sort((a, b) => a.score - b.score);
+
+      const topSlice = scored.slice(0, Math.min(5, scored.length));
+      const picked = topSlice[Math.floor(Math.random() * topSlice.length)];
+
+      recentHistory.push(picked.constellation.name);
+      if (recentHistory.length > 8) recentHistory.shift();
+
+      const confidence = Math.max(52, Math.min(99, Math.round((1 - Math.min(0.7, picked.score)) * 100)));
+      return { constellation: picked.constellation, confidence, userAspect };
     }
 
-    function matchConstellation(userPoints2D) {
-      const userNorm = normalizeShape(resamplePolyline(userPoints2D, 12));
-      let best = { item: CONSTELLATIONS[0], score: Infinity, confidence: 0 };
-
-      for (const c of CONSTELLATIONS) {
-        const baseSamples = resamplePolyline(c.points, 12);
-        // 回転・反転を含めて一番合う向きを探す
-        let minDist = Infinity;
-        for (const flipX of [1, -1]) {
-          const flipped = baseSamples.map(([x, y]) => [x * flipX, y]);
-          for (let deg = 0; deg < 360; deg += 30) {
-            const rad = (deg * Math.PI) / 180;
-            const cos = Math.cos(rad), sin = Math.sin(rad);
-            const rotated = flipped.map(([x, y]) => [x * cos - y * sin, x * sin + y * cos]);
-            const normC = normalizeShape(rotated);
-            const d = shapeDistance(userNorm, normC);
-            if (d < minDist) minDist = d;
-          }
-        }
-
-        // 頂点数の近さも少し反映し、連続同一星座ペナルティを付与
-        const countDiff = Math.abs(userPoints2D.length - c.points.length) * 0.05;
-        let penalty = 1.0;
-        if (c.name === lastConstellationName) {
-          penalty = 1.25 + streakCount * 0.25;
-        }
-        const finalScore = (minDist + countDiff) * c.bias * penalty;
-
-        if (finalScore < best.score) {
-          best = {
-            item: c,
-            score: finalScore,
-            confidence: Math.max(35, Math.min(99, Math.round((1 - Math.min(0.85, minDist)) * 100)))
-          };
-        }
-      }
-
-      if (best.item.name === lastConstellationName) {
-        streakCount += 1;
-      } else {
-        lastConstellationName = best.item.name;
-        streakCount = 0;
-      }
-      return best;
-    }
-
-    // --- Three.js 3Dシーン ---
+    // --- Three.js シーン ---
     const wrap = document.getElementById("canvas-wrap");
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
-    let yaw = 0, pitch = 0.15, radius = 9.5;
+    let yaw = 0, pitch = 0.12, dist = 9.5;
 
-    function updateCamera() {
-      camera.position.x = radius * Math.cos(pitch) * Math.sin(yaw);
-      camera.position.y = radius * Math.sin(pitch);
-      camera.position.z = radius * Math.cos(pitch) * Math.cos(yaw);
+    function updateCam() {
+      camera.position.x = dist * Math.cos(pitch) * Math.sin(yaw);
+      camera.position.y = dist * Math.sin(pitch);
+      camera.position.z = dist * Math.cos(pitch) * Math.cos(yaw);
       camera.lookAt(0, 0, 0);
     }
-    updateCamera();
+    updateCam();
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     wrap.appendChild(renderer.domElement);
 
-    // 背景の星くず
-    const bgGeo = new THREE.BufferGeometry();
-    const bgPos = new Float32Array(700 * 3);
-    for (let i = 0; i < 700 * 3; i++) bgPos[i] = (Math.random() - 0.5) * 45;
-    bgGeo.setAttribute("position", new THREE.BufferAttribute(bgPos, 3));
-    scene.add(new THREE.Points(bgGeo, new THREE.PointsMaterial({ color: 0x9ec5ff, size: 0.14 })));
+    const starFieldGeo = new THREE.BufferGeometry();
+    const starFieldPos = new Float32Array(650 * 3);
+    for (let i = 0; i < 650 * 3; i++) starFieldPos[i] = (Math.random() - 0.5) * 44;
+    starFieldGeo.setAttribute("position", new THREE.BufferAttribute(starFieldPos, 3));
+    scene.add(new THREE.Points(starFieldGeo, new THREE.PointsMaterial({ color: 0x9ec5ff, size: 0.13 })));
 
-    // 星座平面ガイド（薄く表示）
-    const planeMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(8.5, 6.5),
-      new THREE.MeshBasicMaterial({ color: 0x243b73, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
+    const guide = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.4, 6.2),
+      new THREE.MeshBasicMaterial({ color: 0x1d356b, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
     );
-    scene.add(planeMesh);
+    scene.add(guide);
 
-    const starMeshes = [];
-    const userPoints3D = [];
-    let lineObj = null;
+    const meshes = [];
+    const points3D = [];
+    let line = null;
 
-    function rebuildLines() {
-      if (lineObj) scene.remove(lineObj);
-      if (userPoints3D.length < 2) return;
-      const geo = new THREE.BufferGeometry().setFromPoints(userPoints3D);
-      lineObj = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffe28a }));
-      scene.add(lineObj);
+    function rebuildLine() {
+      if (line) scene.remove(line);
+      if (points3D.length < 2) return;
+      const geo = new THREE.BufferGeometry().setFromPoints(points3D);
+      line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffe38e }));
+      scene.add(line);
     }
 
-    function refreshHUD() {
-      document.getElementById("star-count").textContent = `星の数: ${userPoints3D.length} / 3〜8個で判定可能`;
+    function updateCounter() {
+      document.getElementById("star-count").textContent = `星: ${points3D.length}個（3〜10個推奨）`;
     }
 
-    function addStarAtScreen(clientX, clientY) {
-      if (userPoints3D.length >= 8) return;
+    function placeStar(clientX, clientY) {
+      if (points3D.length >= 10) return;
       const ndc = new THREE.Vector2(
         (clientX / window.innerWidth) * 2 - 1,
         -(clientY / window.innerHeight) * 2 + 1
       );
-      const raycaster = new THREE.Raycaster();
-      raycaster.setFromCamera(ndc, camera);
-      const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(ndc, camera);
       const hit = new THREE.Vector3();
-      if (!raycaster.ray.intersectPlane(plane, hit)) return;
+      if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit)) return;
 
       hit.x = Math.max(-3.8, Math.min(3.8, hit.x));
-      hit.y = Math.max(-2.8, Math.min(2.8, hit.y));
+      hit.y = Math.max(-2.7, Math.min(2.7, hit.y));
       hit.z = 0;
 
-      const mesh = new THREE.Mesh(
+      const m = new THREE.Mesh(
         new THREE.SphereGeometry(0.18, 16, 16),
         new THREE.MeshBasicMaterial({ color: 0xfff3b0 })
       );
-      mesh.position.copy(hit);
-      scene.add(mesh);
-      starMeshes.push(mesh);
-      userPoints3D.push(hit.clone());
-      rebuildLines();
-      refreshHUD();
-      playTone(440 + userPoints3D.length * 55, 0.12);
+      m.position.copy(hit);
+      scene.add(m);
+      meshes.push(m);
+      points3D.push(hit.clone());
+      rebuildLine();
+      updateCounter();
+      beep(420 + points3D.length * 45, 0.11);
     }
 
     renderer.domElement.addEventListener("pointerdown", (e) => {
       if (e.button !== undefined && e.button !== 0) return;
-      addStarAtScreen(e.clientX, e.clientY);
+      placeStar(e.clientX, e.clientY);
     });
 
     window.addEventListener("keydown", (e) => {
-      const step = 0.08;
-      if (e.key === "ArrowLeft") yaw -= step;
-      else if (e.key === "ArrowRight") yaw += step;
-      else if (e.key === "ArrowUp") pitch = Math.min(1.1, pitch + step);
-      else if (e.key === "ArrowDown") pitch = Math.max(-1.1, pitch - step);
-      updateCamera();
+      const s = 0.08;
+      if (e.key === "ArrowLeft") yaw -= s;
+      else if (e.key === "ArrowRight") yaw += s;
+      else if (e.key === "ArrowUp") pitch = Math.min(1.1, pitch + s);
+      else if (e.key === "ArrowDown") pitch = Math.max(-1.1, pitch - s);
+      updateCam();
     });
 
     document.getElementById("btn-undo").addEventListener("click", () => {
-      const lastMesh = starMeshes.pop();
-      if (lastMesh) scene.remove(lastMesh);
-      userPoints3D.pop();
-      rebuildLines();
-      refreshHUD();
-      playTone(300, 0.1);
+      const m = meshes.pop();
+      if (m) scene.remove(m);
+      points3D.pop();
+      rebuildLine();
+      updateCounter();
+      beep(300, 0.1);
     });
 
     document.getElementById("btn-clear").addEventListener("click", () => {
-      starMeshes.forEach((m) => scene.remove(m));
-      starMeshes.length = 0;
-      userPoints3D.length = 0;
-      rebuildLines();
-      refreshHUD();
-      document.getElementById("result-badge").textContent = "星を置いてね";
-      document.getElementById("score-info").textContent = "タップで星配置・矢印キーで視点回転";
-      playTone(240, 0.14);
+      meshes.forEach((m) => scene.remove(m));
+      meshes.length = 0;
+      points3D.length = 0;
+      rebuildLine();
+      updateCounter();
+      document.getElementById("result-name").textContent = "星を置いてね";
+      document.getElementById("result-detail").textContent = "タップで配置・矢印キーで視点回転";
+      document.getElementById("fortune-box").style.display = "none";
+      beep(240, 0.13);
     });
 
     document.getElementById("btn-judge").addEventListener("click", () => {
-      if (userPoints3D.length < 3) {
-        document.getElementById("result-badge").textContent = "星を3個以上置いてね";
-        playTone(220, 0.15, "triangle");
+      if (points3D.length < 3) {
+        document.getElementById("result-name").textContent = "星を3個以上置いてね";
+        beep(220, 0.14, "triangle");
         return;
       }
-      const pts2D = userPoints3D.map((v) => [v.x, v.y]);
-      const res = matchConstellation(pts2D);
-      document.getElementById("result-badge").textContent = `★ ${res.item.name}！`;
-      document.getElementById("score-info").textContent = `一致度 ${res.confidence}%（他の形でも色々出ます）`;
-      playTone(660, 0.18, "triangle");
+      const pts2D = points3D.map((v) => [v.x, v.y]);
+      const { constellation, confidence, userAspect } = judgeConstellation(pts2D);
+      const aspectLabel = userAspect === "wide" ? "横長" : userAspect === "tall" ? "縦長" : "バランス型";
+
+      if (line) {
+        line.material.color.setHex(constellation.color);
+      }
+      document.getElementById("result-name").textContent = `★ ${constellation.name}`;
+      document.getElementById("result-detail").textContent = `${aspectLabel} / 一致度 ${confidence}%`;
+
+      document.getElementById("fortune-title").textContent = `🔮 ${constellation.name}の占い`;
+      document.getElementById("fortune-rank").textContent = constellation.rank;
+      document.getElementById("fortune-text").textContent = constellation.fortune;
+      document.getElementById("fortune-lucky").textContent = `ラッキーカラー：${constellation.luckyColor} ／ ラッキーアイテム：${constellation.luckyItem}`;
+      document.getElementById("fortune-box").style.display = "block";
+
+      beep(680, 0.17, "triangle");
     });
 
     window.addEventListener("resize", () => {
@@ -369,15 +479,15 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    function animate() {
-      requestAnimationFrame(animate);
-      starMeshes.forEach((m, idx) => {
-        const s = 1 + Math.sin(performance.now() * 0.005 + idx) * 0.14;
-        m.scale.setScalar(s);
+    function loop() {
+      requestAnimationFrame(loop);
+      const t = performance.now() * 0.005;
+      meshes.forEach((m, i) => {
+        m.scale.setScalar(1 + Math.sin(t + i) * 0.14);
       });
       renderer.render(scene, camera);
     }
-    animate();
+    loop();
   </script>
 </body>
 </html>
