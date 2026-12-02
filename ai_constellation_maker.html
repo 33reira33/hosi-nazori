@@ -1,0 +1,3406 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星結び — AI Constellation Maker</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Zen Maru Gothic & Shippori Mincho -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #030612;
+      font-family: 'Zen Maru Gothic', sans-serif;
+      color: #f1f5f9;
+      touch-action: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+    .font-mincho {
+      font-family: 'Shippori Mincho', serif;
+    }
+    .glass-panel {
+      background: rgba(10, 16, 36, 0.62);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(165, 200, 255, 0.22);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+    }
+    .glass-btn {
+      background: rgba(18, 28, 60, 0.68);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(180, 215, 255, 0.26);
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .glass-btn:hover:not(:disabled) {
+      background: rgba(38, 58, 115, 0.85);
+      border-color: rgba(210, 235, 255, 0.55);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 20px rgba(96, 165, 250, 0.25);
+    }
+    .glass-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+    .glass-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    .primary-glow-btn {
+      background: linear-gradient(135deg, rgba(56, 112, 224, 0.88), rgba(109, 74, 214, 0.88));
+      border: 1px solid rgba(196, 224, 255, 0.55);
+      box-shadow: 0 0 24px rgba(96, 165, 250, 0.35);
+    }
+    .primary-glow-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, rgba(72, 132, 248, 0.95), rgba(128, 90, 238, 0.95));
+      box-shadow: 0 0 32px rgba(129, 140, 248, 0.55);
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.92); opacity: 0.8; }
+      50% { transform: scale(1.06); opacity: 0.35; }
+      100% { transform: scale(0.92); opacity: 0.8; }
+    }
+    .animate-pulse-slow {
+      animation: pulseRing 3s infinite ease-in-out;
+    }
+    /* Custom scrollbar for Zukan modal */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D Night Sky Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Header HUD -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-5 flex items-center justify-between pointer-events-none">
+    <div class="glass-panel rounded-2xl px-4 py-2.5 pointer-events-auto flex items-center gap-3">
+      <div class="w-8 h-8 rounded-full bg-indigo-500/20 border border-indigo-300/40 flex items-center justify-center text-amber-200 shadow-inner">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="font-mincho text-base sm:text-lg font-bold tracking-wider text-amber-50 leading-tight">星結び</h1>
+        <p class="text-[11px] sm:text-xs text-sky-200/80" id="status-subtitle">夜空をタップして星を置いてください（3〜25個）</p>
+      </div>
+    </div>
+
+    <!-- Top Right Utility Buttons -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-zukan" class="glass-btn rounded-xl px-3 py-2.5 sm:px-4 flex items-center gap-1.5 text-xs sm:text-sm font-medium text-sky-100" title="発見した星座図鑑">
+        <svg class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+        </svg>
+        <span class="hidden sm:inline">星座図鑑</span>
+        <span id="zukan-count" class="bg-amber-400/20 text-amber-200 border border-amber-300/30 rounded-full px-1.5 py-0.2 text-[11px]">0</span>
+      </button>
+
+      <button id="btn-camera-reset" class="glass-btn rounded-xl p-2.5 text-sky-100" title="視点リセット">
+        <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+      </button>
+
+      <button id="btn-sound" class="glass-btn rounded-xl p-2.5 text-sky-100" title="効果音 ON/OFF">
+        <svg id="icon-sound-on" class="w-4 h-4 sm:w-5 sm:h-5 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="icon-sound-off" class="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Star Counter & Hint Pill -->
+  <div id="hint-banner" class="fixed top-20 sm:top-24 left-1/2 -translate-x-1/2 z-10 pointer-events-none transition-opacity duration-500">
+    <div class="glass-panel rounded-full px-4 py-1.5 flex items-center gap-2 text-xs text-sky-100/90">
+      <span class="inline-block w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>
+      <span id="star-count-label">配置した星: 0 / 25個（ドラッグで夜空を回転）</span>
+    </div>
+  </div>
+
+  <!-- AI Analysis Loading Overlay -->
+  <div id="loading-overlay" class="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm hidden">
+    <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-xs w-full mx-4 text-center">
+      <div class="relative w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+        <div class="absolute inset-0 rounded-full border-2 border-indigo-400/40 animate-ping"></div>
+        <div class="w-12 h-12 rounded-full bg-indigo-500/30 border border-amber-200/60 flex items-center justify-center text-amber-200">
+          <svg class="w-6 h-6 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/>
+          </svg>
+        </div>
+      </div>
+      <h2 class="font-mincho text-lg font-bold text-amber-100 mb-1">星の並びを解析中...</h2>
+      <p class="text-xs text-sky-200/80">輪郭・比率・凹凸から最も合う形を探索しています</p>
+    </div>
+  </div>
+
+  <!-- Result Card (Appears after Constellation is formed) -->
+  <div id="result-panel" class="fixed bottom-24 sm:bottom-28 left-1/2 -translate-x-1/2 z-20 w-[92%] max-w-md pointer-events-auto transition-all duration-500 opacity-0 translate-y-6 pointer-events-none hidden">
+    <div class="glass-panel rounded-3xl p-4 sm:p-5 border-amber-200/35 relative overflow-hidden">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="text-[11px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30">発見された星座</span>
+            <span id="result-score" class="text-xs font-bold text-emerald-300">一致度 94%</span>
+          </div>
+          <h2 id="result-name" class="font-mincho text-2xl sm:text-3xl font-bold text-white tracking-wide">キツネ座</h2>
+        </div>
+        <button id="btn-save-zukan" class="glass-btn rounded-xl px-3 py-2 text-xs font-bold text-amber-200 border-amber-300/40 flex items-center gap-1 shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <span id="save-btn-text">図鑑に記録</span>
+        </button>
+      </div>
+      <p id="result-desc" class="mt-2.5 text-xs sm:text-sm text-sky-100/90 leading-relaxed">
+        尖った耳と細長い鼻先、後ろに伸びるふっくらした尻尾の輪郭が星の配置と一致しています。
+      </p>
+    </div>
+  </div>
+
+  <!-- Bottom Control Bar -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 p-3 sm:p-5 flex justify-center pointer-events-none">
+    <div class="glass-panel rounded-2xl p-2 flex items-center gap-2 sm:gap-3 pointer-events-auto max-w-full overflow-x-auto">
+      <button id="btn-undo" class="glass-btn rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-1.5 text-xs sm:text-sm font-medium text-sky-100 shrink-0" disabled>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 14L4 9l5-5"></path>
+          <path d="M20 20v-7a4 4 0 0 0-4-4H4"></path>
+        </svg>
+        <span>1つ戻す</span>
+      </button>
+
+      <button id="btn-clear" class="glass-btn rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-1.5 text-xs sm:text-sm font-medium text-rose-200 shrink-0" disabled>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="3 6 5 6 21 6"></polyline>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        </svg>
+        <span>リセット</span>
+      </button>
+
+      <button id="btn-analyze" class="glass-btn primary-glow-btn rounded-xl px-5 py-2.5 sm:px-6 sm:py-3 flex items-center gap-2 text-xs sm:text-sm font-bold text-white shrink-0" disabled>
+        <svg class="w-4 h-4 text-amber-200" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/>
+        </svg>
+        <span>星座をつくる</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 glass-panel rounded-full px-4 py-2 text-xs sm:text-sm text-amber-100 opacity-0 pointer-events-none transition-opacity duration-300">
+    メッセージ
+  </div>
+
+  <!-- Zukan (Encyclopedia) Modal -->
+  <div id="zukan-modal" class="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4 hidden">
+    <div class="glass-panel rounded-3xl w-full max-w-2xl max-h-[82vh] flex flex-col overflow-hidden border-sky-300/30">
+      <div class="p-4 sm:p-5 border-b border-sky-200/15 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="text-amber-300 text-lg">✦</span>
+          <h3 class="font-mincho text-lg sm:text-xl font-bold text-white">発見した星座図鑑</h3>
+          <span id="modal-zukan-count" class="text-xs text-sky-300 bg-sky-500/20 px-2.5 py-0.5 rounded-full">0 / 62種</span>
+        </div>
+        <button id="btn-close-zukan" class="glass-btn rounded-xl p-2 text-sky-200">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div id="zukan-grid" class="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. WEB AUDIO API SYNTHESIZER (サウンドエフェクト)
+ * 外部音声不要・透明感のあるハープ＆ベル系サウンド
+ * ============================================================================
+ */
+class StarAudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    // ペンタトニックスケール周波数（心地よい夜空の響き）
+    this.scale = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51, 1567.98];
+    this.noteIdx = 0;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  toggle() {
+    this.enabled = !this.enabled;
+    return this.enabled;
+  }
+
+  // 星を夜空に配置する音（澄んだベル音）
+  playStarPlace() {
+    if (!this.enabled) return;
+    this.init();
+    const now = this.ctx.currentTime;
+    const freq = this.scale[this.noteIdx % this.scale.length];
+    this.noteIdx++;
+
+    const osc = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(freq * 2, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.1);
+
+    const subGain = this.ctx.createGain();
+    subGain.gain.value = 0.25;
+
+    osc.connect(gain);
+    osc2.connect(subGain);
+    subGain.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc.start(now);
+    osc2.start(now);
+    osc.stop(now + 1.15);
+    osc2.stop(now + 1.15);
+  }
+
+  // 星を消す・リセット音（優しい風のスイープ）
+  playClear() {
+    if (!this.enabled) return;
+    this.init();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(160, now + 0.35);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.12, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.4);
+    this.noteIdx = 0;
+  }
+
+  // AI解析中のパルス音
+  playAnalyzing() {
+    if (!this.enabled) return;
+    this.init();
+    const now = this.ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.11);
+      gain.gain.setValueAtTime(0.001, now + i * 0.11);
+      gain.gain.linearRampToValueAtTime(0.08, now + i * 0.11 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.11 + 0.5);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now + i * 0.11);
+      osc.stop(now + i * 0.11 + 0.55);
+    });
+  }
+
+  // 星座線が1本ずつ結ばれる音（順番に音程が上がるハープ）
+  playLineConnect(stepIndex, totalSteps) {
+    if (!this.enabled) return;
+    this.init();
+    const now = this.ctx.currentTime;
+    const ratio = totalSteps > 1 ? stepIndex / (totalSteps - 1) : 0;
+    const freq = 440 * Math.pow(2, ratio * 1.25);
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.13, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.65);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.7);
+  }
+
+  // 星座完成＆イラスト出現ファンファーレ（透明感のある和音）
+  playComplete() {
+    if (!this.enabled) return;
+    this.init();
+    const now = this.ctx.currentTime;
+    // Cmaj9の美しい広がりのある和音
+    const chord = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98];
+    chord.forEach((freq, idx) => {
+      const start = now + idx * 0.06;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.11, start + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0005, start + 2.4);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(start);
+      osc.stop(start + 2.5);
+    });
+  }
+}
+
+const audio = new StarAudioEngine();
+
+/**
+ * ============================================================================
+ * 2. 62種類の厳選された実在モチーフ＆骨格・星座絵ベクターデータベース
+ * 変な造語は一切なし。すべて正規化座標(0〜1)のアンカーポイントと
+ * それにピタリと重なる精密なシルエット＆ディテール線画パスを定義。
+ * ============================================================================
+ */
+const MOTIF_LIBRARY = [
+  {
+    id: 'fox',
+    name: 'キツネ座',
+    category: '動物',
+    desc: 'ピンと立った2つの耳と細長い鼻先、後ろへふっくらと伸びる尻尾のラインが星の並びと一致しています。',
+    // 特徴点: 0:鼻先, 1:額, 2:左耳, 3:右耳, 4:首, 5:背中, 6:腰, 7:尻尾先, 8:前足, 9:胸
+    pts: [[0.10,0.42],[0.22,0.34],[0.24,0.18],[0.31,0.22],[0.36,0.42],[0.56,0.40],[0.70,0.46],[0.92,0.36],[0.38,0.74],[0.28,0.54]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[4,9],[9,0],[4,8]],
+    drawArt(ctx, p) {
+      // 輪郭と尻尾・耳・目の繊細な星座絵
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.quadraticCurveTo(p[1].x, p[1].y, p[2].x, p[2].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.quadraticCurveTo(p[4].x, p[4].y, p[5].x, p[5].y);
+      ctx.quadraticCurveTo(p[6].x, p[6].y - 10, p[7].x, p[7].y);
+      ctx.quadraticCurveTo(p[6].x + 25, p[6].y + 38, p[6].x, p[6].y + 18);
+      ctx.lineTo(p[8].x + 15, p[8].y);
+      ctx.lineTo(p[8].x, p[8].y);
+      ctx.lineTo(p[9].x, p[9].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 瞳のアクセント
+      ctx.beginPath();
+      ctx.arc((p[0].x + p[2].x)*0.52, (p[0].y + p[2].y)*0.52, 3, 0, Math.PI*2);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'cat',
+    name: 'ネコ座',
+    category: '動物',
+    desc: '丸みのある頭に尖った両耳、しなやかにカーブして持ち上がった尻尾のシルエットが星の並びと重なります。',
+    pts: [[0.24,0.32],[0.26,0.16],[0.34,0.25],[0.42,0.16],[0.44,0.34],[0.58,0.46],[0.64,0.68],[0.42,0.78],[0.30,0.78],[0.78,0.32]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,9],[6,7],[7,8],[8,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.quadraticCurveTo(p[4].x + 8, p[4].y + 8, p[5].x, p[5].y);
+      ctx.quadraticCurveTo(p[6].x + 10, p[6].y, p[7].x, p[7].y);
+      ctx.lineTo(p[8].x, p[8].y);
+      ctx.quadraticCurveTo(p[0].x - 10, (p[0].y+p[8].y)/2, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+      // しなやかな尻尾
+      ctx.beginPath();
+      ctx.moveTo(p[6].x, p[6].y);
+      ctx.bezierCurveTo(p[6].x + 35, p[6].y - 10, p[9].x - 15, p[9].y + 20, p[9].x, p[9].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'whale',
+    name: 'クジラ座',
+    category: '海の生き物',
+    desc: '大きく丸い頭部とゆったりした胴体、そして高く掲げた扇形の尾びれが星の配置にぴったり合っています。',
+    pts: [[0.12,0.52],[0.22,0.32],[0.46,0.30],[0.68,0.44],[0.86,0.28],[0.80,0.44],[0.90,0.54],[0.54,0.64],[0.24,0.64]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,3],[3,7],[7,8],[8,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.bezierCurveTo(p[1].x - 10, p[1].y - 10, p[2].x, p[2].y - 10, p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.quadraticCurveTo(p[5].x, p[5].y, p[6].x, p[6].y);
+      ctx.lineTo(p[3].x + 4, p[3].y + 10);
+      ctx.quadraticCurveTo(p[7].x, p[7].y + 12, p[8].x, p[8].y);
+      ctx.quadraticCurveTo(p[0].x, p[0].y + 12, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+      // 潮吹きライン
+      ctx.beginPath();
+      ctx.moveTo(p[1].x + 12, p[1].y - 6);
+      ctx.quadraticCurveTo(p[1].x + 4, p[1].y - 26, p[1].x - 8, p[1].y - 22);
+      ctx.moveTo(p[1].x + 12, p[1].y - 6);
+      ctx.quadraticCurveTo(p[1].x + 20, p[1].y - 26, p[1].x + 30, p[1].y - 20);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'shark',
+    name: 'サメ座',
+    category: '海の生き物',
+    desc: '鋭く尖った吻先と背中に突き出た三角形の背びれ、三日月型の尾びれが星の並びと一致しています。',
+    pts: [[0.08,0.52],[0.34,0.40],[0.44,0.20],[0.52,0.40],[0.78,0.46],[0.92,0.26],[0.84,0.50],[0.90,0.70],[0.46,0.62],[0.24,0.60]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,4],[4,8],[8,9],[9,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.quadraticCurveTo(p[1].x, p[1].y, p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[7].x, p[7].y);
+      ctx.lineTo(p[4].x, p[4].y + 8);
+      ctx.quadraticCurveTo(p[8].x, p[8].y + 8, p[9].x, p[9].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'dolphin',
+    name: 'イルカ座',
+    category: '海の生き物',
+    desc: '軽やかに跳ねるアーチ状の背中と、くちばしのような口元・尾びれの曲線が星の配置そのものです。',
+    pts: [[0.12,0.58],[0.22,0.50],[0.36,0.32],[0.50,0.22],[0.54,0.34],[0.74,0.48],[0.88,0.44],[0.84,0.60],[0.52,0.52],[0.28,0.58]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,5],[5,8],[8,9],[9,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.quadraticCurveTo(p[2].x, p[2].y - 12, p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.quadraticCurveTo(p[5].x, p[5].y - 8, p[5].x, p[5].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[7].x, p[7].y);
+      ctx.lineTo(p[5].x - 4, p[5].y + 8);
+      ctx.quadraticCurveTo(p[8].x, p[8].y + 6, p[9].x, p[9].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'penguin',
+    name: 'ペンギン座',
+    category: '鳥',
+    desc: '直立した愛らしい胴体、小さなくちばし、横に広げたフリッパー（翼）と足元が星の並びと合致しています。',
+    pts: [[0.48,0.14],[0.36,0.22],[0.42,0.26],[0.38,0.54],[0.26,0.52],[0.42,0.82],[0.58,0.82],[0.62,0.54],[0.72,0.48],[0.58,0.24]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[3,5],[5,6],[6,7],[7,8],[7,9],[9,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.quadraticCurveTo(p[3].x - 10, (p[2].y+p[5].y)/2, p[5].x, p[5].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.quadraticCurveTo(p[7].x + 12, (p[9].y+p[6].y)/2, p[9].x, p[9].y);
+      ctx.quadraticCurveTo(p[0].x + 10, p[0].y, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+      // 翼
+      ctx.beginPath();
+      ctx.moveTo(p[3].x, p[3].y - 15);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[3].x + 4, p[3].y + 12);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'owl',
+    name: 'フクロウ座',
+    category: '鳥',
+    desc: '頭頂の羽角（耳のような飾り羽）と大きな丸い目、ずんぐりとした体型の星の配置と一致します。',
+    pts: [[0.34,0.16],[0.50,0.22],[0.66,0.16],[0.72,0.36],[0.68,0.68],[0.50,0.82],[0.32,0.68],[0.28,0.36],[0.42,0.34],[0.58,0.34]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0],[8,9]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.quadraticCurveTo(p[1].x, p[1].y + 6, p[2].x, p[2].y);
+      ctx.quadraticCurveTo(p[3].x + 10, p[3].y, p[4].x, p[4].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.quadraticCurveTo(p[7].x - 10, p[7].y, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+      // 大きな両目
+      ctx.beginPath();
+      ctx.arc(p[8].x, p[8].y, 12, 0, Math.PI*2);
+      ctx.moveTo(p[9].x + 12, p[9].y);
+      ctx.arc(p[9].x, p[9].y, 12, 0, Math.PI*2);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'rabbit',
+    name: 'ウサギ座',
+    category: '動物',
+    desc: '空に向かって伸びる2本の長い耳と、丸くうずくまった背中、小さな丸い尻尾が星の並びそのものです。',
+    pts: [[0.28,0.12],[0.34,0.34],[0.40,0.14],[0.40,0.36],[0.22,0.48],[0.30,0.66],[0.54,0.74],[0.74,0.68],[0.80,0.58],[0.64,0.44]],
+    edges: [[0,1],[1,2],[2,3],[3,9],[9,8],[8,7],[7,6],[6,5],[5,4],[4,1]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.quadraticCurveTo(p[0].x - 8, p[0].y, p[0].x, p[0].y);
+      ctx.quadraticCurveTo(p[1].x + 6, (p[0].y+p[1].y)/2, p[1].x + 4, p[1].y);
+      ctx.quadraticCurveTo(p[2].x, p[2].y, p[2].x + 4, p[2].y);
+      ctx.quadraticCurveTo(p[3].x + 8, (p[2].y+p[3].y)/2, p[3].x, p[3].y);
+      ctx.quadraticCurveTo(p[9].x + 12, p[9].y - 8, p[8].x, p[8].y);
+      ctx.arc(p[8].x + 4, p[8].y + 4, 8, -0.5, Math.PI * 1.2);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.quadraticCurveTo(p[4].x - 8, p[4].y + 6, p[4].x, p[4].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'turtle',
+    name: 'カメ座',
+    category: '生き物',
+    desc: 'ドーム状に盛り上がった甲羅の輪郭と、前に突き出た頭、前後のヒレ・脚の位置が星と重なっています。',
+    pts: [[0.14,0.54],[0.28,0.52],[0.36,0.34],[0.54,0.30],[0.72,0.38],[0.78,0.56],[0.88,0.58],[0.68,0.70],[0.34,0.70]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[5,7],[7,8],[8,1]],
+    drawArt(ctx, p) {
+      // 甲羅
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.bezierCurveTo(p[2].x, p[2].y - 12, p[4].x, p[4].y - 12, p[5].x, p[5].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 頭と手足
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.quadraticCurveTo(p[0].x, p[0].y - 10, p[0].x, p[0].y + 6);
+      ctx.lineTo(p[1].x + 6, p[1].y + 8);
+      ctx.moveTo(p[1].x + 14, p[1].y + 6);
+      ctx.lineTo(p[8].x, p[8].y);
+      ctx.moveTo(p[5].x - 14, p[5].y + 6);
+      ctx.lineTo(p[7].x, p[7].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'seahorse',
+    name: 'タツノオトシゴ座',
+    category: '海の生き物',
+    desc: '馬のような頭部と突き出た口元、S字にうねる胴体からくるんと巻いた尾までの曲線が星の並びと一致します。',
+    pts: [[0.32,0.22],[0.46,0.14],[0.56,0.24],[0.58,0.44],[0.46,0.58],[0.54,0.76],[0.42,0.86],[0.34,0.78],[0.42,0.42]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[2,8],[8,4]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.quadraticCurveTo(p[1].x, p[1].y - 6, p[2].x, p[2].y);
+      ctx.quadraticCurveTo(p[3].x + 16, p[3].y, p[4].x + 8, p[4].y);
+      ctx.bezierCurveTo(p[5].x + 12, p[5].y + 10, p[6].x, p[6].y + 12, p[7].x, p[7].y);
+      ctx.quadraticCurveTo(p[4].x - 14, p[4].y, p[8].x, p[8].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'butterfly',
+    name: 'チョウ座',
+    category: '昆虫',
+    desc: '中央の細い胴体から左右対称に大きく広がった上下4枚の翅（はね）が星の配置と完全に合致しています。',
+    pts: [[0.50,0.26],[0.50,0.74],[0.22,0.20],[0.16,0.46],[0.26,0.76],[0.78,0.20],[0.84,0.46],[0.74,0.76],[0.42,0.14],[0.58,0.14]],
+    edges: [[8,0],[9,0],[0,1],[0,2],[2,3],[3,1],[3,4],[4,1],[0,5],[5,6],[6,1],[6,7],[7,1]],
+    drawArt(ctx, p) {
+      // 左翅
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y + 10);
+      ctx.bezierCurveTo(p[2].x - 15, p[2].y - 15, p[3].x - 18, p[3].y, p[3].x + 15, p[3].y + 6);
+      ctx.bezierCurveTo(p[4].x - 20, p[4].y + 10, p[4].x + 10, p[4].y + 15, p[1].x, p[1].y - 8);
+      ctx.fill();
+      ctx.stroke();
+      // 右翅
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y + 10);
+      ctx.bezierCurveTo(p[5].x + 15, p[5].y - 15, p[6].x + 18, p[6].y, p[6].x - 15, p[6].y + 6);
+      ctx.bezierCurveTo(p[7].x + 20, p[7].y + 10, p[7].x - 10, p[7].y + 15, p[1].x, p[1].y - 8);
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'beetle',
+    name: 'カブトムシ座',
+    category: '昆虫',
+    desc: '力強く前に突き出た長い頭角と、丸みを帯びた頑丈な胴体・6本の脚の広がりが星の配置と一致しています。',
+    pts: [[0.50,0.10],[0.50,0.28],[0.36,0.38],[0.64,0.38],[0.34,0.72],[0.66,0.72],[0.50,0.82],[0.20,0.44],[0.80,0.44],[0.22,0.68],[0.78,0.68]],
+    edges: [[0,1],[1,2],[1,3],[2,4],[3,5],[4,6],[5,6],[2,7],[3,8],[4,9],[5,10]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.lineTo(p[0].x - 5, p[0].y);
+      ctx.lineTo(p[0].x + 5, p[0].y);
+      ctx.lineTo(p[1].x + 6, p[1].y);
+      ctx.quadraticCurveTo(p[3].x + 12, p[3].y, p[5].x, p[5].y);
+      ctx.quadraticCurveTo(p[6].x, p[6].y + 10, p[4].x, p[4].y);
+      ctx.quadraticCurveTo(p[2].x - 12, p[2].y, p[1].x - 6, p[1].y);
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'jellyfish',
+    name: 'クラゲ座',
+    category: '海の生き物',
+    desc: 'ふわりと広がった半円形の傘と、そこから真下に揺らめく複数の触手のラインが星の並びそのものです。',
+    pts: [[0.50,0.18],[0.26,0.30],[0.20,0.46],[0.80,0.46],[0.74,0.30],[0.32,0.82],[0.50,0.88],[0.68,0.82]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,0],[2,5],[1,6],[3,7]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[2].x, p[2].y);
+      ctx.bezierCurveTo(p[1].x - 10, p[0].y - 5, p[4].x + 10, p[0].y - 5, p[3].x, p[3].y);
+      ctx.quadraticCurveTo(p[0].x, p[2].y + 10, p[2].x, p[2].y);
+      ctx.fill();
+      ctx.stroke();
+      // 揺らめく触手
+      [5, 6, 7].forEach((idx, i) => {
+        const startX = p[2].x + (p[3].x - p[2].x) * (0.25 + i * 0.25);
+        ctx.beginPath();
+        ctx.moveTo(startX, p[2].y + 4);
+        ctx.bezierCurveTo(startX - 15, (p[2].y+p[idx].y)/2, p[idx].x + 15, (p[2].y+p[idx].y)/2, p[idx].x, p[idx].y);
+        ctx.stroke();
+      });
+    }
+  },
+  {
+    id: 'crane',
+    name: 'ツル座',
+    category: '鳥',
+    desc: 'すらりと伸びた長い首とくちばし、左右に大きく羽ばたく翼と細長い脚が星の配置と一致しています。',
+    pts: [[0.14,0.28],[0.26,0.32],[0.42,0.52],[0.36,0.20],[0.66,0.24],[0.64,0.56],[0.88,0.74],[0.80,0.82]],
+    edges: [[0,1],[1,2],[2,3],[2,4],[2,5],[5,6],[5,7]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.quadraticCurveTo(p[2].x - 10, p[2].y, p[2].x, p[2].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[2].x + 15, p[2].y - 6);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'wolf',
+    name: 'オオカミ座',
+    category: '動物',
+    desc: '空に向かって遠吠えするように上げた顎と尖った耳、精悍な胴体と四肢が星の並びと合致しています。',
+    pts: [[0.20,0.14],[0.30,0.26],[0.36,0.18],[0.38,0.40],[0.64,0.42],[0.82,0.56],[0.68,0.78],[0.58,0.58],[0.40,0.58],[0.32,0.78]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[4,6],[4,7],[7,8],[8,9],[8,3]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.lineTo(p[4].x + 4, p[4].y + 12);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[7].x, p[7].y);
+      ctx.lineTo(p[8].x, p[8].y);
+      ctx.lineTo(p[9].x, p[9].y);
+      ctx.lineTo(p[3].x - 10, p[3].y + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'elephant',
+    name: 'ゾウ座',
+    category: '動物',
+    desc: '大きく丸い背中と、前に長く伸びて先端が上向きにカーブした鼻、太い脚の輪郭が星と一致しています。',
+    pts: [[0.14,0.52],[0.20,0.64],[0.26,0.34],[0.44,0.24],[0.70,0.28],[0.80,0.48],[0.74,0.76],[0.58,0.76],[0.56,0.62],[0.38,0.76],[0.28,0.76]],
+    edges: [[1,0],[0,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,10],[10,2]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.quadraticCurveTo(p[0].x - 6, p[0].y, p[2].x, p[2].y);
+      ctx.quadraticCurveTo(p[3].x, p[3].y - 10, p[4].x, p[4].y);
+      ctx.quadraticCurveTo(p[5].x + 8, p[5].y, p[6].x, p[6].y);
+      ctx.lineTo(p[7].x, p[7].y);
+      ctx.lineTo(p[8].x, p[8].y);
+      ctx.lineTo(p[9].x, p[9].y);
+      ctx.lineTo(p[10].x, p[10].y);
+      ctx.lineTo(p[2].x + 4, p[2].y + 24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'giraffe',
+    name: 'キリン座',
+    category: '動物',
+    desc: '天高く真っ直ぐ伸びた非常に長い首と小さな頭部、スラリとした長い4本の脚が星の並びそのものです。',
+    pts: [[0.24,0.14],[0.32,0.14],[0.44,0.48],[0.68,0.52],[0.74,0.86],[0.62,0.86],[0.46,0.86],[0.38,0.86],[0.38,0.58]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[3,5],[8,6],[8,7],[8,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.lineTo(p[3].x - 8, p[3].y + 12);
+      ctx.lineTo(p[8].x + 8, p[8].y + 8);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[7].x, p[7].y);
+      ctx.lineTo(p[8].x, p[8].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'dragon',
+    name: 'ドラゴン座',
+    category: '幻獣',
+    desc: '角のある頭部と大きく広げたコウモリ状の翼、長くうねる尻尾のダイナミックな線が星の配置と合致しています。',
+    pts: [[0.14,0.30],[0.24,0.22],[0.32,0.40],[0.46,0.16],[0.64,0.24],[0.54,0.44],[0.76,0.56],[0.90,0.42],[0.42,0.68],[0.26,0.66]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[2,5],[5,6],[6,7],[5,8],[2,9]],
+    drawArt(ctx, p) {
+      // 翼
+      ctx.beginPath();
+      ctx.moveTo(p[2].x, p[2].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.quadraticCurveTo((p[4].x+p[5].x)/2, p[5].y - 10, p[5].x, p[5].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 首と尾
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.quadraticCurveTo(p[6].x, p[6].y + 10, p[7].x, p[7].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'phoenix',
+    name: 'フェニックス座',
+    category: '幻獣',
+    desc: '冠羽を持つ頭と左右に大きく広げた翼、炎のように長く伸びる3本の尾羽が星の並びと一致しています。',
+    pts: [[0.50,0.14],[0.50,0.34],[0.14,0.24],[0.24,0.44],[0.86,0.24],[0.76,0.44],[0.50,0.56],[0.34,0.84],[0.50,0.90],[0.66,0.84]],
+    edges: [[0,1],[1,2],[2,3],[3,6],[1,4],[4,5],[5,6],[1,6],[6,7],[6,8],[6,9]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.quadraticCurveTo(p[2].x, p[2].y - 10, p[2].x, p[2].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.quadraticCurveTo(p[4].x, p[4].y - 10, p[1].x, p[1].y);
+      ctx.fill();
+      ctx.stroke();
+      // 尾羽
+      [7,8,9].forEach(idx => {
+        ctx.beginPath();
+        ctx.moveTo(p[6].x, p[6].y);
+        ctx.quadraticCurveTo((p[6].x+p[idx].x)/2 + 10, (p[6].y+p[idx].y)/2, p[idx].x, p[idx].y);
+        ctx.stroke();
+      });
+    }
+  },
+  {
+    id: 'unicorn',
+    name: 'ユニコーン座',
+    category: '幻獣',
+    desc: '額から真っ直ぐ伸びた1本の角と、優雅な首筋、駆け出すような四肢と尾が星の配置と合致しています。',
+    pts: [[0.14,0.12],[0.26,0.24],[0.20,0.34],[0.38,0.42],[0.64,0.44],[0.82,0.36],[0.72,0.78],[0.60,0.58],[0.40,0.58],[0.24,0.76]],
+    edges: [[0,1],[1,2],[1,3],[3,4],[4,5],[4,6],[4,7],[7,8],[8,9],[8,3]],
+    drawArt(ctx, p) {
+      // 角
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.lineTo(p[0].x, p[0].y);
+      ctx.stroke();
+      // 胴体
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[3].x - 6, p[3].y + 10);
+      ctx.lineTo(p[9].x, p[9].y);
+      ctx.lineTo(p[8].x, p[8].y);
+      ctx.lineTo(p[7].x, p[7].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'guitar',
+    name: 'ギター座',
+    category: '楽器',
+    desc: '細長く伸びたネックとヘッド、ひょうたん型にくびれたボディの輪郭が星の並びと一致しています。',
+    pts: [[0.76,0.16],[0.84,0.24],[0.54,0.46],[0.44,0.38],[0.30,0.46],[0.34,0.56],[0.20,0.66],[0.28,0.82],[0.44,0.76],[0.52,0.64],[0.60,0.54]],
+    edges: [[0,1],[1,10],[0,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,10]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[2].x, p[2].y);
+      ctx.bezierCurveTo(p[3].x, p[3].y - 10, p[4].x - 10, p[4].y, p[5].x, p[5].y);
+      ctx.bezierCurveTo(p[6].x - 16, p[6].y, p[7].x - 10, p[7].y + 12, p[8].x, p[8].y);
+      ctx.bezierCurveTo(p[9].x + 12, p[9].y + 8, p[10].x + 10, p[10].y, p[10].x, p[10].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // ネック
+      ctx.beginPath();
+      ctx.moveTo(p[2].x, p[2].y);
+      ctx.lineTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[10].x, p[10].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'violin',
+    name: 'バイオリン座',
+    category: '楽器',
+    desc: '渦巻き状のヘッドから伸びるネックと、左右にくびれを持つ優美なボディが星の配置に合致しています。',
+    pts: [[0.50,0.10],[0.50,0.34],[0.34,0.40],[0.38,0.54],[0.28,0.68],[0.50,0.84],[0.72,0.68],[0.62,0.54],[0.66,0.40]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,1]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.quadraticCurveTo(p[2].x - 12, p[2].y, p[3].x, p[3].y);
+      ctx.quadraticCurveTo(p[4].x - 14, p[4].y + 8, p[5].x, p[5].y);
+      ctx.quadraticCurveTo(p[6].x + 14, p[6].y + 8, p[7].x, p[7].y);
+      ctx.quadraticCurveTo(p[8].x + 12, p[8].y, p[1].x, p[1].y);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.lineTo(p[0].x, p[0].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'coffeecup',
+    name: 'コーヒーカップ座',
+    category: '道具',
+    desc: '逆台形のカップ本体と右側の丸い取っ手、下に敷かれたソーサーのラインが星の並びそのものです。',
+    pts: [[0.24,0.34],[0.68,0.34],[0.82,0.42],[0.80,0.58],[0.64,0.66],[0.28,0.66],[0.18,0.74],[0.74,0.74]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[1,4],[6,7]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.quadraticCurveTo(p[4].x + 4, p[4].y, p[4].x, p[4].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.quadraticCurveTo(p[5].x - 4, p[5].y, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+      // 取っ手とソーサー
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y + 6);
+      ctx.bezierCurveTo(p[2].x + 10, p[2].y, p[3].x + 10, p[3].y, p[4].x, p[4].y - 6);
+      ctx.moveTo(p[6].x, p[6].y);
+      ctx.lineTo(p[7].x, p[7].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'teapot',
+    name: 'ティーポット座',
+    category: '道具',
+    desc: '丸みを帯びたポット本体とつまみ付きの蓋、左に伸びる注ぎ口と右の持ち手が星の配置と一致しています。',
+    pts: [[0.50,0.22],[0.36,0.32],[0.64,0.32],[0.16,0.36],[0.26,0.56],[0.34,0.72],[0.66,0.72],[0.74,0.56],[0.86,0.44]],
+    edges: [[0,1],[0,2],[1,2],[1,4],[4,3],[4,5],[5,6],[6,7],[7,2],[2,8],[8,7]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.quadraticCurveTo(p[7].x + 12, p[7].y, p[6].x, p[6].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.quadraticCurveTo(p[4].x - 12, p[4].y, p[1].x, p[1].y);
+      ctx.fill();
+      ctx.stroke();
+      // 注ぎ口と持ち手
+      ctx.beginPath();
+      ctx.moveTo(p[4].x, p[4].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.moveTo(p[2].x, p[2].y + 4);
+      ctx.quadraticCurveTo(p[8].x + 10, p[8].y, p[7].x, p[7].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'umbrella',
+    name: '傘座',
+    category: '道具',
+    desc: '半円形に大きく開いた傘の屋根と、中央から真っ直ぐ降りて先端がJ字に曲がった柄が星の並びそのものです。',
+    pts: [[0.50,0.16],[0.24,0.28],[0.14,0.46],[0.38,0.44],[0.50,0.46],[0.62,0.44],[0.86,0.46],[0.76,0.28],[0.50,0.78],[0.40,0.82]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0],[0,4],[4,8],[8,9]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[2].x, p[2].y);
+      ctx.quadraticCurveTo(p[1].x, p[0].y, p[0].x, p[0].y);
+      ctx.quadraticCurveTo(p[7].x, p[0].y, p[6].x, p[6].y);
+      ctx.quadraticCurveTo(p[5].x, p[5].y - 8, p[4].x, p[4].y);
+      ctx.quadraticCurveTo(p[3].x, p[3].y - 8, p[2].x, p[2].y);
+      ctx.fill();
+      ctx.stroke();
+      // 柄
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y - 6);
+      ctx.lineTo(p[8].x, p[8].y);
+      ctx.arc((p[8].x+p[9].x)/2, p[8].y, Math.abs(p[8].x-p[9].x)/2, 0, Math.PI, false);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'key',
+    name: '鍵座',
+    category: '道具',
+    desc: '丸い持ち手（リング）と真っ直ぐ伸びる軸、先端に並んだギザギザの歯の配置が星と完全に一致します。',
+    pts: [[0.24,0.36],[0.14,0.50],[0.24,0.64],[0.36,0.50],[0.84,0.50],[0.84,0.66],[0.72,0.66],[0.72,0.50]],
+    edges: [[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[7,6]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.arc((p[0].x+p[2].x)/2, p[1].y, Math.abs(p[0].y-p[2].y)/2, 0, Math.PI*2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.moveTo(p[7].x, p[7].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'crown',
+    name: '王冠座',
+    category: '道具',
+    desc: '水平な台座の上に3つの鋭い突起が王冠のように並んだジグザグのラインが星の配置と一致しています。',
+    pts: [[0.22,0.68],[0.16,0.34],[0.34,0.48],[0.50,0.24],[0.66,0.48],[0.84,0.34],[0.78,0.68]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'sword',
+    name: '剣座',
+    category: '道具',
+    desc: '鋭く尖った長い刀身と、十字に交差する鍔（つば）、柄頭のバランスが星の並びと合致しています。',
+    pts: [[0.50,0.10],[0.44,0.62],[0.56,0.62],[0.30,0.64],[0.70,0.64],[0.50,0.64],[0.50,0.88]],
+    edges: [[0,1],[0,2],[1,2],[3,4],[5,6]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.moveTo(p[5].x, p[5].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'bowarrow',
+    name: '弓矢座',
+    category: '道具',
+    desc: '大きくしなった弓の弧とピンと張った弦、中央をつがえて放たれる矢の直線が星の並びそのものです。',
+    pts: [[0.34,0.16],[0.58,0.34],[0.64,0.50],[0.58,0.66],[0.34,0.84],[0.20,0.50],[0.86,0.50],[0.76,0.42],[0.76,0.58]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[0,4],[5,6],[7,6],[8,6]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.quadraticCurveTo(p[2].x + 16, p[2].y, p[4].x, p[4].y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.moveTo(p[5].x, p[5].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[7].x, p[7].y);
+      ctx.moveTo(p[6].x, p[6].y);
+      ctx.lineTo(p[8].x, p[8].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'sailboat',
+    name: '帆船座',
+    category: '乗り物',
+    desc: '波に浮かぶ台形の船体と、マストに風をはらんで膨らむ大きな三角形の帆が星の配置と一致しています。',
+    pts: [[0.48,0.14],[0.22,0.56],[0.48,0.56],[0.76,0.56],[0.16,0.64],[0.84,0.64],[0.72,0.80],[0.28,0.80]],
+    edges: [[0,1],[1,2],[0,2],[0,3],[3,2],[4,5],[5,6],[6,7],[7,4]],
+    drawArt(ctx, p) {
+      // 帆
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x - 4, p[2].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y + 6);
+      ctx.quadraticCurveTo(p[3].x + 6, (p[0].y+p[3].y)/2, p[3].x, p[3].y);
+      ctx.lineTo(p[2].x + 4, p[2].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 船体
+      ctx.beginPath();
+      ctx.moveTo(p[4].x, p[4].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[7].x, p[7].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'rocket',
+    name: 'ロケット座',
+    category: '乗り物',
+    desc: '尖ったノーズコーンと流線型の胴体、左右下部に張り出した安定翼と噴射炎が星の並びと一致しています。',
+    pts: [[0.50,0.12],[0.38,0.34],[0.62,0.34],[0.38,0.68],[0.62,0.68],[0.24,0.78],[0.76,0.78],[0.50,0.88]],
+    edges: [[0,1],[0,2],[1,3],[2,4],[3,4],[3,5],[4,6],[3,7],[4,7]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.quadraticCurveTo(p[2].x + 8, p[2].y, p[4].x, p[4].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.quadraticCurveTo(p[1].x - 8, p[1].y, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+      // 翼と炎
+      ctx.beginPath();
+      ctx.moveTo(p[3].x, p[3].y - 18);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.moveTo(p[4].x, p[4].y - 18);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'airplane',
+    name: '飛行機座',
+    category: '乗り物',
+    desc: '細長い胴体と左右に大きく伸びた後退翼、そして後部の水平尾翼の十字シルエットが星と重なります。',
+    pts: [[0.50,0.12],[0.50,0.42],[0.14,0.56],[0.86,0.56],[0.50,0.76],[0.32,0.84],[0.68,0.84]],
+    edges: [[0,1],[1,2],[1,3],[1,4],[4,5],[4,6]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x + 8, p[1].y - 10);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[1].x + 6, p[1].y + 12);
+      ctx.lineTo(p[4].x + 4, p[4].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[4].x, p[4].y + 8);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.lineTo(p[4].x - 4, p[4].y);
+      ctx.lineTo(p[1].x - 6, p[1].y + 12);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[1].x - 8, p[1].y - 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'bicycle',
+    name: '自転車座',
+    category: '乗り物',
+    desc: '前後に並んだ2つの丸い車輪と、その間をつなぐダイヤモンド型のフレーム・ハンドルが星の並びそのものです。',
+    pts: [[0.24,0.66],[0.76,0.66],[0.48,0.66],[0.40,0.42],[0.64,0.42],[0.36,0.32],[0.66,0.30]],
+    edges: [[0,2],[2,1],[0,3],[3,2],[3,4],[4,2],[4,1],[3,5],[4,6]],
+    drawArt(ctx, p) {
+      const r = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y) * 0.28;
+      ctx.beginPath();
+      ctx.arc(p[0].x, p[0].y, r, 0, Math.PI*2);
+      ctx.moveTo(p[1].x + r, p[1].y);
+      ctx.arc(p[1].x, p[1].y, r, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.moveTo(p[3].x, p[3].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'clock',
+    name: '時計座',
+    category: '道具',
+    desc: '円形の文字盤と、中心から指し示す長針・短針の角度が星の配置と完全に一致しています。',
+    pts: [[0.50,0.18],[0.78,0.34],[0.78,0.66],[0.50,0.82],[0.22,0.66],[0.22,0.34],[0.50,0.50],[0.50,0.28],[0.66,0.50]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[6,7],[6,8]],
+    drawArt(ctx, p) {
+      const r = Math.abs(p[3].y - p[0].y) * 0.5;
+      ctx.beginPath();
+      ctx.arc(p[6].x, p[6].y, r, 0, Math.PI*2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[7].x, p[7].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[8].x, p[8].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'hourglass',
+    name: '砂時計座',
+    category: '道具',
+    desc: '上下の水平な枠と、中央で細くくびれて交差する2つの三角形のガラス管が星の並びと一致しています。',
+    pts: [[0.26,0.20],[0.74,0.20],[0.50,0.50],[0.26,0.80],[0.74,0.80]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,2],[2,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'lantern',
+    name: 'ランタン座',
+    category: '道具',
+    desc: '上部の吊り輪と傘、六角形に膨らんだガラスの火屋（ほや）のシルエットが星の並びそのものです。',
+    pts: [[0.50,0.14],[0.36,0.28],[0.64,0.28],[0.28,0.50],[0.72,0.50],[0.36,0.76],[0.64,0.76],[0.50,0.50]],
+    edges: [[0,1],[0,2],[1,2],[1,3],[2,4],[3,5],[4,6],[5,6]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 灯火
+      ctx.beginPath();
+      ctx.arc(p[7].x, p[7].y, 8, 0, Math.PI*2);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'scissors',
+    name: 'ハサミ座',
+    category: '道具',
+    desc: '下部の2つの丸い指穴から交差して上へ鋭く開いた2枚の刃のX字ラインが星の並びと合致しています。',
+    pts: [[0.30,0.16],[0.70,0.16],[0.50,0.48],[0.32,0.74],[0.68,0.74],[0.24,0.82],[0.76,0.82]],
+    edges: [[0,2],[1,2],[2,3],[2,4],[3,5],[4,6]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(p[3].x - 4, p[3].y + 8, 14, 0, Math.PI*2);
+      ctx.moveTo(p[4].x + 18, p[4].y + 8);
+      ctx.arc(p[4].x + 4, p[4].y + 8, 14, 0, Math.PI*2);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'glasses',
+    name: 'メガネ座',
+    category: '道具',
+    desc: '左右に並んだ2つのレンズ枠と、中央をつなぐブリッジ、両端のテンプル（つる）が星の配置と一致しています。',
+    pts: [[0.14,0.44],[0.24,0.44],[0.42,0.44],[0.42,0.62],[0.24,0.62],[0.58,0.44],[0.76,0.44],[0.76,0.62],[0.58,0.62],[0.86,0.44]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,1],[2,5],[5,6],[6,7],[7,8],[8,5],[6,9]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.roundRect(p[1].x, p[1].y, p[2].x - p[1].x, p[3].y - p[1].y, 10);
+      ctx.roundRect(p[5].x, p[5].y, p[6].x - p[5].x, p[7].y - p[5].y, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[2].x, p[2].y + 4);
+      ctx.lineTo(p[5].x, p[5].y + 4);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'hat',
+    name: '帽子座',
+    category: 'ファッション',
+    desc: '広く平らなツバ（ブリム）と、中央に高くそびえる円筒形のクラウンのシルエットが星の並びそのものです。',
+    pts: [[0.34,0.26],[0.66,0.26],[0.32,0.62],[0.68,0.62],[0.14,0.66],[0.86,0.66]],
+    edges: [[0,1],[0,2],[1,3],[4,2],[2,3],[3,5]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[4].x, p[4].y);
+      ctx.quadraticCurveTo(p[2].x, p[2].y + 6, p[3].x, p[3].y + 6);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'boots',
+    name: 'ブーツ座',
+    category: 'ファッション',
+    desc: '縦に長い筒状の履き口から直角に前へ伸びるつま先とかかとのL字型ラインが星の配置と一致しています。',
+    pts: [[0.34,0.18],[0.56,0.18],[0.56,0.56],[0.82,0.64],[0.82,0.78],[0.34,0.78]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.quadraticCurveTo(p[3].x, p[3].y, p[4].x, p[4].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'apple',
+    name: 'りんご座',
+    category: '食べ物',
+    desc: '上部のくぼみから伸びるヘタと葉、ふっくらと左右に張り出した果実の丸みが星の並びと一致しています。',
+    pts: [[0.50,0.18],[0.64,0.22],[0.50,0.32],[0.26,0.34],[0.22,0.62],[0.50,0.82],[0.78,0.62],[0.74,0.34]],
+    edges: [[0,2],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,2]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[2].x, p[2].y);
+      ctx.bezierCurveTo(p[3].x - 10, p[3].y - 12, p[4].x - 16, p[4].y + 10, p[5].x, p[5].y);
+      ctx.bezierCurveTo(p[6].x + 16, p[6].y + 10, p[7].x + 10, p[7].y - 12, p[2].x, p[2].y);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[2].x, p[2].y);
+      ctx.lineTo(p[0].x, p[0].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'crescent',
+    name: '三日月座',
+    category: '天体',
+    desc: '上下の鋭い先端と、外側の大きな弧・内側の深い弧が描く三日月のカーブが星の配置そのものです。',
+    pts: [[0.64,0.14],[0.36,0.28],[0.26,0.50],[0.36,0.72],[0.64,0.86],[0.46,0.66],[0.42,0.50],[0.46,0.34]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.bezierCurveTo(p[1].x - 15, p[1].y, p[3].x - 15, p[3].y, p[4].x, p[4].y);
+      ctx.bezierCurveTo(p[5].x - 8, p[5].y, p[7].x - 8, p[7].y, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'heart',
+    name: 'ハート座',
+    category: '記号',
+    desc: '中央のくぼみから左右に膨らむ2つの山と、下端の尖った頂点が描くハートの形が星と一致しています。',
+    pts: [[0.50,0.34],[0.32,0.20],[0.16,0.38],[0.28,0.62],[0.50,0.84],[0.72,0.62],[0.84,0.38],[0.68,0.20]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.bezierCurveTo(p[1].x, p[1].y - 12, p[2].x - 14, p[2].y, p[4].x, p[4].y);
+      ctx.bezierCurveTo(p[6].x + 14, p[6].y, p[7].x, p[7].y - 12, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'musicnote',
+    name: '音符座',
+    category: '記号',
+    desc: '2つの丸い符頭（たま）と真っ直ぐ上に伸びる符幹（ぼう）、上部をつなぐ連桁が星の並びと一致しています。',
+    pts: [[0.34,0.24],[0.74,0.16],[0.34,0.68],[0.22,0.74],[0.74,0.60],[0.62,0.66]],
+    edges: [[0,1],[0,2],[2,3],[1,4],[4,5]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.ellipse((p[2].x+p[3].x)/2, p[3].y, 16, 11, -0.3, 0, Math.PI*2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse((p[4].x+p[5].x)/2, p[5].y, 16, 11, -0.3, 0, Math.PI*2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[2].x, p[2].y);
+      ctx.lineTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'diamond',
+    name: 'ダイヤモンド座',
+    category: '宝石',
+    desc: '平らなテーブル面と斜めにカットされたクラウン、下へ鋭く収束するパビリオンの多面体が星と合致しています。',
+    pts: [[0.32,0.24],[0.68,0.24],[0.86,0.42],[0.50,0.84],[0.14,0.42],[0.36,0.42],[0.64,0.42]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,0],[4,5],[5,6],[6,2],[0,5],[1,6],[5,3],[6,3]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'castle',
+    name: '城座',
+    category: '建築',
+    desc: '左右の尖塔と中央の高い天守閣、城壁のシルエットが星の並びと完全に一致しています。',
+    pts: [[0.22,0.78],[0.22,0.42],[0.28,0.28],[0.34,0.42],[0.42,0.42],[0.50,0.18],[0.58,0.42],[0.66,0.42],[0.72,0.28],[0.78,0.42],[0.78,0.78]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,10],[10,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      p.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'windmill',
+    name: '風車座',
+    category: '建築',
+    desc: '台形の建物本体と、上部から斜め4方向に大きく伸びる4枚の羽根の十字が星の配置そのものです。',
+    pts: [[0.50,0.42],[0.22,0.16],[0.78,0.16],[0.22,0.68],[0.78,0.68],[0.36,0.84],[0.64,0.84]],
+    edges: [[0,1],[0,2],[0,3],[0,4],[0,5],[5,6],[6,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x - 12, p[0].y + 10);
+      ctx.lineTo(p[0].x + 12, p[0].y + 10);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      [1,2,3,4].forEach(idx => {
+        ctx.beginPath();
+        ctx.moveTo(p[0].x, p[0].y);
+        ctx.lineTo(p[idx].x, p[idx].y);
+        ctx.stroke();
+      });
+    }
+  },
+  {
+    id: 'lighthouse',
+    name: '灯台座',
+    category: '建築',
+    desc: '海辺に立つ細長い塔と頂上の灯室、そこから左右に広がる光のビームのラインが星の並びと一致しています。',
+    pts: [[0.50,0.18],[0.42,0.32],[0.58,0.32],[0.36,0.82],[0.64,0.82],[0.14,0.22],[0.86,0.22]],
+    edges: [[0,1],[0,2],[1,2],[1,3],[3,4],[4,2],[1,5],[2,6]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y - 4);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.moveTo(p[2].x, p[2].y - 4);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'mtfuji',
+    name: '富士山座',
+    category: '自然',
+    desc: '左右対称に裾野を広げる美しい稜線と、平らな山頂の火口ラインが星の配置と完全に合致しています。',
+    pts: [[0.42,0.28],[0.58,0.28],[0.74,0.54],[0.90,0.74],[0.10,0.74],[0.26,0.54]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.quadraticCurveTo(p[2].x, p[2].y, p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.quadraticCurveTo(p[5].x, p[5].y, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+      // 雪化粧ライン
+      ctx.beginPath();
+      ctx.moveTo((p[0].x+p[5].x)/2, (p[0].y+p[5].y)/2);
+      ctx.lineTo(p[0].x + 12, p[0].y + 18);
+      ctx.lineTo(p[1].x - 12, p[1].y + 18);
+      ctx.lineTo((p[1].x+p[2].x)/2, (p[1].y+p[2].y)/2);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'dinosaur',
+    name: '恐竜座',
+    category: '古生物',
+    desc: '高く持ち上げた長い首と小さな頭、ずっしりした胴体、後ろに長く伸びる尻尾が星の並びそのものです。',
+    pts: [[0.14,0.22],[0.24,0.20],[0.32,0.44],[0.58,0.44],[0.88,0.58],[0.62,0.62],[0.60,0.82],[0.48,0.82],[0.44,0.64],[0.32,0.82],[0.24,0.62]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,10],[10,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      p.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'mammoth',
+    name: 'マンモス座',
+    category: '古生物',
+    desc: '盛り上がった肩と長い体毛の輪郭、そして大きく上向きに湾曲した巨大な牙が星の配置と一致しています。',
+    pts: [[0.10,0.42],[0.18,0.64],[0.30,0.54],[0.28,0.32],[0.48,0.24],[0.72,0.34],[0.78,0.74],[0.62,0.74],[0.44,0.74],[0.30,0.74]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,2]],
+    drawArt(ctx, p) {
+      // 牙の曲線
+      ctx.beginPath();
+      ctx.moveTo(p[2].x, p[2].y);
+      ctx.bezierCurveTo(p[1].x - 10, p[1].y + 10, p[0].x - 10, p[0].y + 10, p[0].x, p[0].y);
+      ctx.stroke();
+      // 胴体
+      ctx.beginPath();
+      ctx.moveTo(p[3].x, p[3].y);
+      ctx.quadraticCurveTo(p[4].x, p[4].y - 10, p[5].x, p[5].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[7].x, p[7].y);
+      ctx.lineTo(p[8].x, p[8].y);
+      ctx.lineTo(p[9].x, p[9].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'swan',
+    name: 'ハクチョウ座',
+    category: '鳥',
+    desc: '優雅なS字を描く長い首と水面に浮かぶ丸い胴体、上向きに反った尾羽が星の並びと一致しています。',
+    pts: [[0.24,0.34],[0.34,0.22],[0.40,0.36],[0.38,0.54],[0.64,0.54],[0.82,0.44],[0.74,0.68],[0.38,0.68]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,3]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.bezierCurveTo(p[1].x, p[1].y - 10, p[2].x + 12, p[2].y, p[3].x, p[3].y);
+      ctx.quadraticCurveTo(p[4].x, p[4].y - 8, p[5].x, p[5].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.quadraticCurveTo((p[6].x+p[7].x)/2, p[7].y + 10, p[7].x, p[7].y);
+      ctx.quadraticCurveTo(p[3].x - 12, p[3].y, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'flamingo',
+    name: 'フラミンゴ座',
+    category: '鳥',
+    desc: '曲がったくちばしと長い首、楕円形の胴体の下から1本足で立ち片足を折り曲げた姿が星と重なります。',
+    pts: [[0.24,0.24],[0.34,0.16],[0.40,0.28],[0.38,0.44],[0.64,0.46],[0.52,0.54],[0.52,0.86],[0.64,0.66]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,3],[5,6],[5,7],[7,6]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.ellipse((p[3].x+p[4].x)/2, (p[3].y+p[5].y)/2, 34, 16, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.bezierCurveTo(p[1].x, p[1].y - 8, p[2].x + 10, p[2].y, p[3].x, p[3].y);
+      ctx.moveTo(p[5].x, p[5].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.moveTo(p[5].x, p[5].y);
+      ctx.lineTo(p[7].x, p[7].y);
+      ctx.lineTo(p[5].x + 2, (p[5].y+p[6].y)/2);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'squirrel',
+    name: 'リス座',
+    category: '動物',
+    desc: '小さな頭と前足、そして体よりも大きくふっくらと背中側へ渦巻く立派な尻尾が星の配置そのものです。',
+    pts: [[0.26,0.34],[0.34,0.24],[0.40,0.38],[0.24,0.52],[0.36,0.74],[0.54,0.74],[0.76,0.56],[0.78,0.28],[0.58,0.24],[0.50,0.44]],
+    edges: [[0,1],[1,2],[2,9],[9,8],[8,7],[7,6],[6,5],[5,4],[4,3],[3,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      p.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'hedgehog',
+    name: 'ハリネズミ座',
+    category: '動物',
+    desc: '尖った鼻先から背中一面にギザギザと並ぶ無数の針の輪郭が星の並びと完全に一致しています。',
+    pts: [[0.14,0.62],[0.26,0.46],[0.36,0.30],[0.46,0.40],[0.56,0.28],[0.64,0.40],[0.76,0.36],[0.82,0.54],[0.74,0.68],[0.24,0.68]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      p.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'bat',
+    name: 'コウモリ座',
+    category: '動物',
+    desc: '小さな耳を持つ頭部から左右に大きく広がり、波打つような膜を持つ翼の輪郭が星と一致しています。',
+    pts: [[0.44,0.34],[0.50,0.40],[0.56,0.34],[0.86,0.28],[0.76,0.56],[0.62,0.52],[0.50,0.64],[0.38,0.52],[0.24,0.56],[0.14,0.28]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      p.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'dragonfly',
+    name: 'トンボ座',
+    category: '昆虫',
+    desc: '丸い複眼の頭部と細長く伸びた腹部、左右に水平に広がる4枚の細長い翅が星の並びそのものです。',
+    pts: [[0.50,0.18],[0.50,0.34],[0.14,0.28],[0.86,0.28],[0.18,0.44],[0.82,0.44],[0.50,0.84]],
+    edges: [[0,1],[2,1],[1,3],[4,1],[1,5],[1,6]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.stroke();
+      [2,3,4,5].forEach(idx => {
+        ctx.beginPath();
+        ctx.ellipse((p[1].x+p[idx].x)/2, (p[1].y+p[idx].y)/2, Math.abs(p[idx].x-p[1].x)*0.5, 7, 0, 0, Math.PI*2);
+        ctx.fill();
+        ctx.stroke();
+      });
+    }
+  },
+  {
+    id: 'snail',
+    name: 'カタツムリ座',
+    category: '生き物',
+    desc: '背中に背負った渦巻き状の丸い殻と、前に伸びて2本の触角を立てた軟体部が星の配置と一致しています。',
+    pts: [[0.16,0.42],[0.24,0.44],[0.22,0.56],[0.14,0.68],[0.82,0.68],[0.76,0.42],[0.56,0.30],[0.38,0.42],[0.56,0.54]],
+    edges: [[0,2],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,5]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.arc((p[5].x+p[7].x)/2, (p[6].y+p[4].y)/2, 34, 0, Math.PI*2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.moveTo(p[2].x, p[2].y);
+      ctx.lineTo(p[0].x, p[0].y);
+      ctx.moveTo(p[2].x, p[2].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'starfish',
+    name: 'ヒトデ座',
+    category: '海の生き物',
+    desc: '中心から5方向に均等に伸びた腕が描く五芒星型のシルエットが星の並びと完全に合致しています。',
+    pts: [[0.50,0.14],[0.60,0.38],[0.86,0.40],[0.66,0.56],[0.74,0.82],[0.50,0.66],[0.26,0.82],[0.34,0.56],[0.14,0.40],[0.40,0.38]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      p.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'seaturtle',
+    name: 'マンボウ座',
+    category: '海の生き物',
+    desc: '円盤のように平たく大きな胴体と、上下に長く突き出た背びれ・臀びれが星の配置と一致しています。',
+    pts: [[0.20,0.50],[0.38,0.32],[0.54,0.12],[0.64,0.34],[0.72,0.50],[0.64,0.66],[0.54,0.88],[0.38,0.68]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      p.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'train',
+    name: '機関車座',
+    category: '乗り物',
+    desc: '前方の煙突とボイラー、後方の運転室と下に並んだ車輪の輪郭が星の並びそのものです。',
+    pts: [[0.18,0.64],[0.18,0.44],[0.24,0.28],[0.32,0.44],[0.52,0.44],[0.52,0.26],[0.78,0.26],[0.78,0.64],[0.64,0.74],[0.32,0.74]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      p.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'car',
+    name: '自動車座',
+    category: '乗り物',
+    desc: 'ボンネットからルーフ、トランクへと続く流線型のボディと前後のタイヤが星の配置と一致しています。',
+    pts: [[0.14,0.62],[0.18,0.46],[0.34,0.44],[0.42,0.28],[0.68,0.28],[0.78,0.46],[0.86,0.62],[0.72,0.72],[0.28,0.72]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      p.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'bell',
+    name: 'ベル座',
+    category: '道具',
+    desc: '頂上の吊り環から裾に向かって釣り鐘状に広がった輪郭と、下端に覗く舌（ぜつ）が星と重なります。',
+    pts: [[0.50,0.16],[0.32,0.34],[0.26,0.62],[0.18,0.72],[0.82,0.72],[0.74,0.62],[0.68,0.34],[0.50,0.82]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,0],[3,7],[4,7]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.quadraticCurveTo(p[1].x, p[1].y, p[2].x, p[2].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.quadraticCurveTo(p[6].x, p[6].y, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(p[7].x, p[7].y - 4, 8, 0, Math.PI*2);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'anchor',
+    name: 'イカリ座',
+    category: '道具',
+    desc: '上部のリングと横棒、縦の軸から下端で左右に大きくU字に反り返った爪のラインが星の並びそのものです。',
+    pts: [[0.50,0.16],[0.34,0.32],[0.66,0.32],[0.50,0.32],[0.50,0.78],[0.24,0.62],[0.76,0.62]],
+    edges: [[0,3],[1,2],[3,4],[5,4],[4,6]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.arc(p[0].x, p[0].y + 6, 8, 0, Math.PI*2);
+      ctx.moveTo(p[0].x, p[0].y + 14);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.moveTo(p[5].x, p[5].y);
+      ctx.quadraticCurveTo(p[4].x, p[4].y + 18, p[6].x, p[6].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'candle',
+    name: 'ろうそく座',
+    category: '道具',
+    desc: '揺らめく炎の雫形と、その下に真っ直ぐ立つ円柱形のろうそく・受け皿が星の配置と一致しています。',
+    pts: [[0.50,0.14],[0.42,0.28],[0.58,0.28],[0.50,0.36],[0.38,0.40],[0.62,0.40],[0.38,0.76],[0.62,0.76],[0.24,0.82],[0.76,0.82]],
+    edges: [[0,1],[0,2],[1,3],[2,3],[4,5],[4,6],[5,7],[8,9]],
+    drawArt(ctx, p) {
+      // 炎
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.quadraticCurveTo(p[2].x + 6, p[2].y, p[3].x, p[3].y);
+      ctx.quadraticCurveTo(p[1].x - 6, p[1].y, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+      // 本体
+      ctx.beginPath();
+      ctx.rect(p[4].x, p[4].y, p[5].x - p[4].x, p[6].y - p[4].y);
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'trophy',
+    name: 'トロフィー座',
+    category: '道具',
+    desc: '左右に耳のような取っ手を持つ聖杯型のカップと、細くくびれた脚・台座が星の並びと一致しています。',
+    pts: [[0.30,0.22],[0.70,0.22],[0.18,0.34],[0.82,0.34],[0.36,0.52],[0.64,0.52],[0.50,0.68],[0.34,0.82],[0.66,0.82]],
+    edges: [[0,1],[0,4],[1,5],[4,5],[0,2],[2,4],[1,3],[3,5],[4,6],[5,6],[6,7],[6,8],[7,8]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.quadraticCurveTo(p[5].x + 6, p[5].y, p[6].x, p[6].y);
+      ctx.lineTo(p[8].x, p[8].y);
+      ctx.lineTo(p[7].x, p[7].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.quadraticCurveTo(p[4].x - 6, p[4].y, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'camera',
+    name: 'カメラ座',
+    category: '道具',
+    desc: '横長の四角いボディと上部のファインダー、中央の大きな丸いレンズが星の配置と完全に合致しています。',
+    pts: [[0.20,0.34],[0.36,0.34],[0.42,0.24],[0.58,0.24],[0.64,0.34],[0.80,0.34],[0.80,0.72],[0.20,0.72],[0.50,0.52]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      p.slice(0,8).forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(p[8].x, p[8].y, 24, 0, Math.PI*2);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'book',
+    name: '本座',
+    category: '道具',
+    desc: '中央の背表紙を軸に左右へ見開きで広がったページの曲線が星の並びそのものです。',
+    pts: [[0.50,0.32],[0.50,0.74],[0.18,0.26],[0.18,0.68],[0.82,0.26],[0.82,0.68]],
+    edges: [[0,1],[0,2],[2,3],[3,1],[0,4],[4,5],[5,1]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.quadraticCurveTo((p[0].x+p[2].x)/2, p[2].y - 8, p[2].x, p[2].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.quadraticCurveTo((p[1].x+p[3].x)/2, p[3].y - 8, p[1].x, p[1].y);
+      ctx.quadraticCurveTo((p[1].x+p[5].x)/2, p[5].y - 8, p[5].x, p[5].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.quadraticCurveTo((p[0].x+p[4].x)/2, p[4].y - 8, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'tulip',
+    name: 'チューリップ座',
+    category: '植物',
+    desc: '3つの山を持つカップ型の花びらと真っ直ぐな茎、左右に伸びる細長い葉が星の配置と一致しています。',
+    pts: [[0.34,0.22],[0.42,0.32],[0.50,0.20],[0.58,0.32],[0.66,0.22],[0.64,0.44],[0.50,0.50],[0.36,0.44],[0.50,0.84],[0.28,0.64],[0.72,0.64]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0],[6,8],[8,9],[8,10]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      p.slice(0,8).forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[6].x, p[6].y);
+      ctx.lineTo(p[8].x, p[8].y);
+      ctx.quadraticCurveTo(p[9].x, p[9].y + 10, p[9].x, p[9].y);
+      ctx.moveTo(p[8].x, p[8].y);
+      ctx.quadraticCurveTo(p[10].x, p[10].y + 10, p[10].x, p[10].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'tree',
+    name: 'モミの木座',
+    category: '植物',
+    desc: '頂上から段々に広がる三角形の枝葉と、下部の真っ直ぐな幹のシルエットが星の並びと合致しています。',
+    pts: [[0.50,0.14],[0.34,0.36],[0.66,0.36],[0.24,0.56],[0.76,0.56],[0.16,0.74],[0.84,0.74],[0.44,0.74],[0.56,0.74],[0.44,0.88],[0.56,0.88]],
+    edges: [[0,1],[0,2],[1,2],[1,3],[2,4],[3,4],[3,5],[4,6],[5,6],[7,9],[8,10],[9,10]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'mushroom',
+    name: 'キノコ座',
+    category: '植物',
+    desc: '半円形にふっくらと広がった傘と、その中央から下に伸びる太い柄のバランスが星の配置そのものです。',
+    pts: [[0.50,0.20],[0.20,0.48],[0.80,0.48],[0.40,0.48],[0.60,0.48],[0.38,0.80],[0.62,0.80]],
+    edges: [[0,1],[1,2],[2,0],[3,5],[5,6],[6,4]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.quadraticCurveTo(p[0].x, p[0].y - 10, p[2].x, p[2].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[3].x, p[3].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'strawberry',
+    name: 'イチゴ座',
+    category: '食べ物',
+    desc: '上部のギザギザしたヘタと、下に向かって丸みを帯びながら尖る逆三角形の果実が星と一致しています。',
+    pts: [[0.50,0.18],[0.34,0.28],[0.66,0.28],[0.24,0.46],[0.50,0.82],[0.76,0.46]],
+    edges: [[0,1],[0,2],[1,2],[1,3],[3,4],[4,5],[5,2]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.quadraticCurveTo(p[5].x + 12, p[5].y, p[4].x, p[4].y);
+      ctx.quadraticCurveTo(p[3].x - 12, p[3].y, p[1].x, p[1].y);
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'icecream',
+    name: 'アイスクリーム座',
+    category: '食べ物',
+    desc: '丸く盛り上がったアイスのドームと、下に向かって細く尖る逆三角形のコーンが星の並びと一致しています。',
+    pts: [[0.50,0.18],[0.28,0.42],[0.72,0.42],[0.50,0.86]],
+    edges: [[0,1],[0,2],[1,2],[1,3],[2,3]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.arc(p[0].x, p[1].y, Math.abs(p[2].x - p[1].x)*0.5, Math.PI, 0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'fish',
+    name: 'サカナ座',
+    category: '海の生き物',
+    desc: '流線型の魚体と、くびれた尾柄から三角形に広がる尾びれの輪郭が星の配置と完全に合致しています。',
+    pts: [[0.14,0.50],[0.38,0.30],[0.68,0.48],[0.88,0.32],[0.88,0.68],[0.38,0.70]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,2],[2,5],[5,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.quadraticCurveTo(p[1].x, p[1].y - 12, p[2].x, p[2].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.quadraticCurveTo(p[5].x, p[5].y + 12, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'snake',
+    name: 'ヘビ座',
+    category: '生き物',
+    desc: '鎌首をもたげた頭部から大きくS字にうねりながら尾先まで続く長い曲線が星の並びそのものです。',
+    pts: [[0.24,0.22],[0.36,0.26],[0.28,0.44],[0.56,0.46],[0.68,0.62],[0.42,0.74],[0.78,0.82]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.bezierCurveTo(p[2].x - 15, p[2].y, p[3].x + 15, p[3].y - 10, p[4].x, p[4].y);
+      ctx.bezierCurveTo(p[5].x - 20, p[5].y, p[5].x, p[5].y + 15, p[6].x, p[6].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'house',
+    name: '家座',
+    category: '建築',
+    desc: '三角形の切妻屋根と四角い壁面、煙突のシルエットが星の並びと完全に一致しています。',
+    pts: [[0.50,0.18],[0.18,0.44],[0.82,0.44],[0.24,0.44],[0.76,0.44],[0.24,0.80],[0.76,0.80],[0.66,0.24]],
+    edges: [[0,1],[1,2],[2,0],[3,5],[5,6],[6,4],[7,2]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'ribbon',
+    name: 'リボン座',
+    category: 'ファッション',
+    desc: '中央の結び目から左右に蝶のように広がった2つの輪と、下に垂れる2本の帯が星と合致しています。',
+    pts: [[0.50,0.44],[0.22,0.26],[0.22,0.60],[0.78,0.26],[0.78,0.60],[0.36,0.80],[0.64,0.80]],
+    edges: [[0,1],[1,2],[2,0],[0,3],[3,4],[4,0],[0,5],[0,6]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.closePath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[3].x, p[3].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[6].x, p[6].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'shield',
+    name: '盾座',
+    category: '道具',
+    desc: '水平な上辺と左右の曲線、下端で鋭く交わる騎士の紋章盾の輪郭が星の並びそのものです。',
+    pts: [[0.22,0.22],[0.50,0.20],[0.78,0.22],[0.74,0.56],[0.50,0.84],[0.26,0.56]],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.quadraticCurveTo(p[3].x + 8, p[3].y, p[4].x, p[4].y);
+      ctx.quadraticCurveTo(p[5].x - 8, p[5].y, p[0].x, p[0].y);
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'magnifyingglass',
+    name: '虫眼鏡座',
+    category: '道具',
+    desc: '丸いレンズ枠と斜め下に真っ直ぐ伸びる持ち手の組み合わせが星の配置と完全に一致しています。',
+    pts: [[0.40,0.20],[0.60,0.40],[0.40,0.60],[0.20,0.40],[0.54,0.54],[0.80,0.80]],
+    edges: [[0,1],[1,2],[2,3],[3,0],[4,5]],
+    drawArt(ctx, p) {
+      const r = Math.abs(p[2].y - p[0].y) * 0.5;
+      ctx.beginPath();
+      ctx.arc(p[0].x, p[1].y, r, 0, Math.PI*2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[4].x, p[4].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'paperplane',
+    name: '紙飛行機座',
+    category: '乗り物',
+    desc: '鋭く尖った先端に向かって収束する3本の折り目と翼の三角形が星の並びと合致しています。',
+    pts: [[0.84,0.24],[0.16,0.46],[0.42,0.56],[0.46,0.78],[0.54,0.62],[0.72,0.72]],
+    edges: [[0,1],[1,2],[2,0],[2,3],[3,4],[4,0],[4,5],[5,0]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[1].x, p[1].y);
+      ctx.lineTo(p[2].x, p[2].y);
+      ctx.closePath();
+      ctx.moveTo(p[0].x, p[0].y);
+      ctx.lineTo(p[4].x, p[4].y);
+      ctx.lineTo(p[5].x, p[5].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  {
+    id: 'whale_tail',
+    name: 'カモメ座',
+    category: '鳥',
+    desc: '中央の体から左右へ大きく翼を広げて滑空するM字型のシルエットが星の配置と一致しています。',
+    pts: [[0.50,0.54],[0.32,0.34],[0.14,0.44],[0.68,0.34],[0.86,0.44]],
+    edges: [[2,1],[1,0],[0,3],[3,4]],
+    drawArt(ctx, p) {
+      ctx.beginPath();
+      ctx.moveTo(p[2].x, p[2].y);
+      ctx.quadraticCurveTo(p[1].x, p[1].y - 12, p[0].x, p[0].y);
+      ctx.quadraticCurveTo(p[3].x, p[3].y - 12, p[4].x, p[4].y);
+      ctx.stroke();
+    }
+  }
+];
+
+/**
+ * ============================================================================
+ * 3. プロクルステス解析 ＆ 回転・スケール・反転不変の幾何学形状マッチングエンジン
+ * ============================================================================
+ */
+class ShapeMatcher {
+  // 点群を重心中心化＆正規化スケールに変換
+  static normalizePoints(points) {
+    const n = points.length;
+    let cx = 0, cy = 0;
+    for (const p of points) { cx += p.x; cy += p.y; }
+    cx /= n; cy /= n;
+
+    let scale = 0;
+    const centered = points.map(p => {
+      const dx = p.x - cx;
+      const dy = p.y - cy;
+      scale += dx * dx + dy * dy;
+      return { x: dx, y: dy };
+    });
+    scale = Math.sqrt(scale / n) || 1;
+    return centered.map(p => ({ x: p.x / scale, y: p.y / scale }));
+  }
+
+  // 任意の点群からN個の等間隔サンプリング点を生成（輪郭比較用）
+  static samplePolyline(points, edges, numSamples = 24) {
+    if (!edges || edges.length === 0) return points;
+    const segments = [];
+    let totalLen = 0;
+    for (const [a, b] of edges) {
+      if (!points[a] || !points[b]) continue;
+      const len = Math.hypot(points[b].x - points[a].x, points[b].y - points[a].y);
+      if (len > 1e-5) {
+        segments.push({ a: points[a], b: points[b], len });
+        totalLen += len;
+      }
+    }
+    if (totalLen === 0) return points;
+    const samples = [];
+    for (let i = 0; i < numSamples; i++) {
+      let target = (i / numSamples) * totalLen;
+      for (const seg of segments) {
+        if (target <= seg.len) {
+          const t = target / seg.len;
+          samples.push({
+            x: seg.a.x + (seg.b.x - seg.a.x) * t,
+            y: seg.a.y + (seg.b.y - seg.a.y) * t
+          });
+          break;
+        }
+        target -= seg.len;
+      }
+    }
+    return samples.length > 0 ? samples : points;
+  }
+
+  // ユーザーの星配置と全テンプレートを回転・ミラーリング含めて照合
+  static findBestMatches(userStars2D, topK = 5) {
+    const userNorm = this.normalizePoints(userStars2D);
+    // ユーザー点の凸包＋連結パス近似を生成
+    const userOrder = this.computeNaturalOrder(userStars2D);
+    const userEdges = [];
+    for (let i = 0; i < userOrder.length - 1; i++) {
+      userEdges.push([userOrder[i], userOrder[i + 1]]);
+    }
+    const userSamples = this.normalizePoints(this.samplePolyline(userStars2D, userEdges, 28));
+
+    const results = [];
+
+    for (const motif of MOTIF_LIBRARY) {
+      const tplPts = motif.pts.map(([x, y]) => ({ x, y }));
+      const tplSamples = this.normalizePoints(this.samplePolyline(tplPts, motif.edges, 28));
+
+      let bestCost = Infinity;
+      let bestAngle = 0;
+      let bestMirror = false;
+
+      // 24方向の回転 × 左右反転(2通り)で最も形状誤差が小さい姿勢を探索
+      for (const mirror of [false, true]) {
+        for (let step = 0; step < 24; step++) {
+          const angle = (step / 24) * Math.PI * 2;
+          const cos = Math.cos(angle);
+          const sin = Math.sin(angle);
+
+          // テンプレートサンプルを回転・反転
+          const transformed = tplSamples.map(p => {
+            const mx = mirror ? -p.x : p.x;
+            const my = p.y;
+            return {
+              x: mx * cos - my * sin,
+              y: mx * sin + my * cos
+            };
+          });
+
+          // 双方向Chamfer距離（点群同士の形状一致度）
+          let cost1 = 0;
+          for (const u of userSamples) {
+            let minD = Infinity;
+            for (const t of transformed) {
+              const d = (u.x - t.x) ** 2 + (u.y - t.y) ** 2;
+              if (d < minD) minD = d;
+            }
+            cost1 += minD;
+          }
+          let cost2 = 0;
+          for (const t of transformed) {
+            let minD = Infinity;
+            for (const u of userSamples) {
+              const d = (u.x - t.x) ** 2 + (u.y - t.y) ** 2;
+              if (d < minD) minD = d;
+            }
+            cost2 += minD;
+          }
+
+          // 頂点数ペナルティ（星の数とモチーフの特徴点数の近さも考慮）
+          const countDiff = Math.abs(userStars2D.length - motif.pts.length) * 0.015;
+          const totalCost = (cost1 / userSamples.length + cost2 / transformed.length) * 0.5 + countDiff;
+
+          if (totalCost < bestCost) {
+            bestCost = totalCost;
+            bestAngle = angle;
+            bestMirror = mirror;
+          }
+        }
+      }
+
+      // コストを直感的な一致度(%)に変換
+      const similarity = Math.max(68, Math.min(99, Math.round(100 - bestCost * 26)));
+      results.push({
+        motif,
+        cost: bestCost,
+        similarity,
+        angle: bestAngle,
+        mirror: bestMirror
+      });
+    }
+
+    results.sort((a, b) => a.cost - b.cost);
+    return results.slice(0, topK);
+  }
+
+  // 星の自然な結線順序（最小全域木＋輪郭閉じ）を計算
+  static computeConstellationEdges(stars2D, matchedMotif, angle, mirror) {
+    const n = stars2D.length;
+    if (n <= 1) return [];
+    if (n === 2) return [[0, 1]];
+
+    // モチーフのテンプレート骨格をユーザーの星群のバウンディング・姿勢にフィッティングし、
+    // テンプレートのエッジ構造をユーザーの星に写像する
+    const fittedAnchors = this.fitTemplateToUserStars(stars2D, matchedMotif, angle, mirror);
+
+    // ユーザーの星と最も近いアンカーを対応付けつつ、すべての星が孤立しないようエッジを構築
+    const edges = [];
+    const edgeSet = new Set();
+    const addEdge = (u, v) => {
+      if (u === v) return;
+      const key = u < v ? `${u}-${v}` : `${v}-${u}`;
+      if (!edgeSet.has(key)) {
+        edgeSet.add(key);
+        edges.push([u, v]);
+      }
+    };
+
+    // 1. テンプレートの骨格エッジを最寄りのユーザー星に投影
+    for (const [ta, tb] of matchedMotif.edges) {
+      const pa = fittedAnchors[ta];
+      const pb = fittedAnchors[tb];
+      if (!pa || !pb) continue;
+      const ua = this.findNearestStarIndex(stars2D, pa);
+      const ub = this.findNearestStarIndex(stars2D, pb);
+      addEdge(ua, ub);
+    }
+
+    // 2. まだどの線にも繋がっていない星があれば、最も近い既接続の星に自然に結ぶ（孤立星ゼロ保証）
+    const connected = new Set();
+    edges.forEach(([a, b]) => { connected.add(a); connected.add(b); });
+    if (connected.size === 0 && n >= 2) {
+      addEdge(0, 1);
+      connected.add(0);
+      connected.add(1);
+    }
+
+    while (connected.size < n) {
+      let bestU = -1, bestV = -1, bestDist = Infinity;
+      for (let i = 0; i < n; i++) {
+        if (connected.has(i)) continue;
+        for (const j of connected) {
+          const d = Math.hypot(stars2D[i].x - stars2D[j].x, stars2D[i].y - stars2D[j].y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestU = i;
+            bestV = j;
+          }
+        }
+      }
+      if (bestU !== -1) {
+        addEdge(bestU, bestV);
+        connected.add(bestU);
+      } else {
+        break;
+      }
+    }
+
+    return edges;
+  }
+
+  static findNearestStarIndex(stars, target) {
+    let bestIdx = 0, bestD = Infinity;
+    for (let i = 0; i < stars.length; i++) {
+      const d = Math.hypot(stars[i].x - target.x, stars[i].y - target.y);
+      if (d < bestD) {
+        bestD = d;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }
+
+  static computeNaturalOrder(points) {
+    const n = points.length;
+    const visited = new Array(n).fill(false);
+    // 左端の点から開始
+    let curr = 0;
+    for (let i = 1; i < n; i++) {
+      if (points[i].x < points[curr].x) curr = i;
+    }
+    const order = [curr];
+    visited[curr] = true;
+    for (let step = 1; step < n; step++) {
+      let next = -1, minD = Infinity;
+      for (let i = 0; i < n; i++) {
+        if (!visited[i]) {
+          const d = Math.hypot(points[i].x - points[curr].x, points[i].y - points[curr].y);
+          if (d < minD) { minD = d; next = i; }
+        }
+      }
+      if (next !== -1) {
+        visited[next] = true;
+        order.push(next);
+        curr = next;
+      }
+    }
+    return order;
+  }
+
+  // テンプレートの正規化座標をユーザーの星群の重心・スケール・最適回転角に合わせて変換
+  static fitTemplateToUserStars(userStars2D, motif, angle, mirror) {
+    // ユーザー星群の重心と広がり（標準偏差半径）
+    let ucx = 0, ucy = 0;
+    for (const p of userStars2D) { ucx += p.x; ucy += p.y; }
+    ucx /= userStars2D.length;
+    ucy /= userStars2D.length;
+
+    let uRadius = 0;
+    for (const p of userStars2D) {
+      uRadius += (p.x - ucx) ** 2 + (p.y - ucy) ** 2;
+    }
+    uRadius = Math.sqrt(uRadius / userStars2D.length) || 0.2;
+
+    // テンプレート点群の重心と広がり
+    const tplPts = motif.pts.map(([x, y]) => ({ x, y }));
+    let tcx = 0, tcy = 0;
+    for (const p of tplPts) { tcx += p.x; tcy += p.y; }
+    tcx /= tplPts.length;
+    tcy /= tplPts.length;
+
+    let tRadius = 0;
+    for (const p of tplPts) {
+      tRadius += (p.x - tcx) ** 2 + (p.y - tcy) ** 2;
+    }
+    tRadius = Math.sqrt(tRadius / tplPts.length) || 0.2;
+
+    const scaleRatio = uRadius / tRadius;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+
+    return tplPts.map(p => {
+      let dx = (p.x - tcx);
+      let dy = (p.y - tcy);
+      if (mirror) dx = -dx;
+      const rx = (dx * cos - dy * sin) * scaleRatio + ucx;
+      const ry = (dx * sin + dy * cos) * scaleRatio + ucy;
+      return { x: rx, y: ry };
+    });
+  }
+}
+
+/**
+ * ============================================================================
+ * 4. GEMINI API INTEGRATION (リアルタイム形状推論 & 解説生成)
+ * ============================================================================
+ */
+async function analyzeWithGemini(userStars2D, topCandidates) {
+  const apiKey = ""; // Runtime environment injects API key automatically
+  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+  // 星の座標を0〜100の整数リストに整形
+  const coordList = userStars2D.map((p, i) => `星${i + 1}:(${Math.round(p.x * 100)},${Math.round(p.y * 100)})`).join(', ');
+  const candidateNames = topCandidates.map(c => `${c.motif.name}(${c.motif.category})`).join('、');
+
+  const systemPrompt = `あなたは天文学と幾何学形状認識のエキスパートです。
+ユーザーが夜空に配置した星の2D座標リスト（X:0〜100左から右、Y:0〜100上から下）を見て、その並びが最もどの実在モチーフの形に見えるかを判定してください。
+【厳守ルール】
+1. 変な造語、ランダムな単語の組み合わせ、ポエム調（「夜空の〇〇」「星屑の△△」など）は絶対禁止。
+2. 必ず候補リスト（${candidateNames}）の中から最も星の輪郭・特徴に合うもの1つを「motifName」として選ぶこと。
+3. 「reason」には、なぜその形に見えたのかをポエム表現なしで、幾何学的・視覚的な特徴（例：「上部に2つの耳のような突起があり、右へ伸びる尻尾のラインが一致しているため」など）で簡潔に45文字以内で説明すること。`;
+
+  const userQuery = `配置された星の座標（計${userStars2D.length}個）: [${coordList}]
+幾何学マッチング上位候補: ${candidateNames}
+この星の並びに最も合う星座を1つ選び、理由を教えてください。`;
+
+  const payload = {
+    contents: [{ parts: [{ text: userQuery }] }],
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: "OBJECT",
+        properties: {
+          motifName: { type: "STRING" },
+          reason: { type: "STRING" }
+        },
+        required: ["motifName", "reason"]
+      }
+    }
+  };
+
+  // Exponential backoff fetch
+  const delays = [800, 1600, 3200];
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    try {
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (text) {
+        const parsed = JSON.parse(text);
+        const matched = topCandidates.find(c => c.motif.name === parsed.motifName) || topCandidates[0];
+        return {
+          candidate: matched,
+          description: parsed.reason || matched.motif.desc
+        };
+      }
+    } catch (err) {
+      if (attempt < delays.length) {
+        await new Promise(r => setTimeout(r, delays[attempt]));
+      }
+    }
+  }
+
+  // Fallback to local geometric matcher if offline or API unavailable
+  return {
+    candidate: topCandidates[0],
+    description: topCandidates[0].motif.desc
+  };
+}
+
+/**
+ * ============================================================================
+ * 5. THREE.JS 3D NIGHT SKY & CONSTELLATION ENGINE
+ * ============================================================================
+ */
+class NightSkyGame {
+  constructor() {
+    this.container = document.getElementById('canvas-container');
+    this.stars = []; // { worldPos: THREE.Vector3, mesh: THREE.Group, norm2D: {x, y} }
+    this.maxStars = 25;
+    this.minStars = 3;
+    this.isCompleted = false;
+    this.isAnalyzing = false;
+
+    // 星座表示用3Dオブジェクト
+    this.constellationGroup = new THREE.Group();
+    this.lineMeshes = [];
+    this.artPlane = null;
+    this.artOpacityTarget = 0;
+    this.currentArtOpacity = 0;
+
+    // 流れ星配列
+    this.shootingStars = [];
+
+    // カメラ制御（球面座標での緩やかなオービット回転）
+    this.camYaw = 0;
+    this.camPitch = 0.08;
+    this.targetYaw = 0;
+    this.targetPitch = 0.08;
+    this.isDragging = false;
+    this.dragMoved = false;
+    this.pointerDownPos = { x: 0, y: 0 };
+    this.lastPointerPos = { x: 0, y: 0 };
+
+    // 星を配置する仮想ドーム/平面（Z = -18）
+    this.drawingPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 18);
+    this.raycaster = new THREE.Raycaster();
+    this.pointerNDC = new THREE.Vector2();
+
+    // 図鑑データ（LocalStorage保存）
+    this.discoveredZukan = this.loadZukan();
+    this.currentResult = null;
+
+    this.initScene();
+    this.createSkyEnvironment();
+    this.bindEvents();
+    this.updateUI();
+    this.animate();
+  }
+
+  loadZukan() {
+    try {
+      const raw = localStorage.getItem('hoshimusubi_zukan_v1');
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  saveZukanToStorage() {
+    try {
+      localStorage.setItem('hoshimusubi_zukan_v1', JSON.stringify(this.discoveredZukan));
+    } catch (e) {}
+  }
+
+  initScene() {
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2(0x030716, 0.008);
+
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.camera = new THREE.PerspectiveCamera(55, w / h, 0.1, 1000);
+    this.camera.position.set(0, 0, 12);
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    this.renderer.setSize(w, h);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setClearColor(0x030612, 1);
+    this.container.appendChild(this.renderer.domElement);
+
+    this.scene.add(this.constellationGroup);
+  }
+
+  // エモーショナルな夜空（天球グラデーション、天の川、無数の背景星、地平線の稜線シルエット）
+  createSkyEnvironment() {
+    // 1. カスタムシェーダーによる深い夜空＆天の川ドーム
+    const skyGeo = new THREE.SphereGeometry(220, 48, 32);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        uTime: { value: 0 }
+      },
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vWorldPos;
+        uniform float uTime;
+
+        float hash(vec3 p) {
+          p = fract(p * 0.3183099 + 0.1);
+          p *= 17.0;
+          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+
+        float noise(vec3 x) {
+          vec3 i = floor(x);
+          vec3 f = fract(x);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
+                mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+            mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+                mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z
+          );
+        }
+
+        float fbm(vec3 p) {
+          float v = 0.0;
+          float a = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += a * noise(p);
+            p = p * 2.05 + vec3(0.13);
+            a *= 0.5;
+          }
+          return v;
+        }
+
+        void main() {
+          vec3 dir = normalize(vWorldPos);
+          float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
+
+          // 天頂の深い紺碧から地平線付近の幻想的な藍・紫グラデーション
+          vec3 zenithCol = vec3(0.012, 0.024, 0.075);
+          vec3 midCol    = vec3(0.035, 0.068, 0.175);
+          vec3 horizonCol= vec3(0.085, 0.125, 0.265);
+
+          vec3 col = mix(horizonCol, midCol, smoothstep(0.35, 0.62, h));
+          col = mix(col, zenithCol, smoothstep(0.62, 0.95, h));
+
+          // 斜めに横切る天の川（Milky Way）帯
+          float bandCoord = dot(dir, normalize(vec3(0.55, 0.62, -0.55)));
+          float milkyBand = exp(-pow(bandCoord * 3.6, 2.0));
+          float n1 = fbm(dir * 5.0 + vec3(uTime * 0.01));
+          float n2 = fbm(dir * 12.0 - vec3(uTime * 0.015));
+          float dust = smoothstep(0.35, 0.78, n1 * 0.7 + n2 * 0.3);
+
+          vec3 nebulaBlue = vec3(0.16, 0.28, 0.56);
+          vec3 nebulaWarm = vec3(0.32, 0.22, 0.48);
+          vec3 milkyColor = mix(nebulaBlue, nebulaWarm, n2) * milkyBand * dust * 0.75;
+
+          col += milkyColor;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    this.skyDome = new THREE.Mesh(skyGeo, skyMat);
+    this.scene.add(this.skyDome);
+
+    // 2. 背景の無数のきらめく星々（パーティクル）
+    const starCount = 2400;
+    const positions = new Float32Array(starCount * 3);
+    const colors = new Float32Array(starCount * 3);
+    const sizes = new Float32Array(starCount);
+
+    const palette = [
+      new THREE.Color(0xffffff),
+      new THREE.Color(0xcbe3ff),
+      new THREE.Color(0xffe9c4),
+      new THREE.Color(0xa5c8ff),
+      new THREE.Color(0xffd6e7)
+    ];
+
+    for (let i = 0; i < starCount; i++) {
+      const r = 90 + Math.random() * 110;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+
+      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = r * Math.cos(phi);
+      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+      const c = palette[Math.floor(Math.random() * palette.length)];
+      const brightness = 0.45 + Math.random() * 0.55;
+      colors[i * 3] = c.r * brightness;
+      colors[i * 3 + 1] = c.g * brightness;
+      colors[i * 3 + 2] = c.b * brightness;
+
+      sizes[i] = 0.6 + Math.pow(Math.random(), 2.5) * 2.2;
+    }
+
+    const bgGeo = new THREE.BufferGeometry();
+    bgGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    bgGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    bgGeo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+    const bgTex = this.createGlowTexture();
+    const bgMat = new THREE.PointsMaterial({
+      size: 1.15,
+      map: bgTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    this.bgStars = new THREE.Points(bgGeo, bgMat);
+    this.scene.add(this.bgStars);
+
+    // 3. 遠景の静かな山並みシルエット（没入感の演出）
+    const mountainGeo = new THREE.CylinderGeometry(165, 175, 36, 64, 1, true);
+    const posAttr = mountainGeo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const y = posAttr.getY(i);
+      if (y > 0) {
+        const angle = Math.atan2(posAttr.getZ(i), posAttr.getX(i));
+        const ridge = Math.sin(angle * 7) * 4.5 + Math.cos(angle * 15) * 2.2 + Math.sin(angle * 29) * 1.1;
+        posAttr.setY(i, y + ridge);
+      }
+    }
+    mountainGeo.computeVertexNormals();
+    const mountainMat = new THREE.MeshBasicMaterial({
+      color: 0x02040b,
+      side: THREE.BackSide
+    });
+    const mountains = new THREE.Mesh(mountainGeo, mountainMat);
+    mountains.position.y = -42;
+    this.scene.add(mountains);
+  }
+
+  createGlowTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    grad.addColorStop(0.25, 'rgba(220, 240, 255, 0.85)');
+    grad.addColorStop(0.6, 'rgba(130, 180, 255, 0.25)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(canvas);
+    return tex;
+  }
+
+  // ユーザーが配置する1等星の3Dメッシュ作成
+  createUserStarMesh(worldPos) {
+    const group = new THREE.Group();
+    group.position.copy(worldPos);
+
+    // 中心の輝くコア
+    const coreGeo = new THREE.SphereGeometry(0.22, 16, 16);
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff8dc });
+    const core = new THREE.Mesh(coreGeo, coreMat);
+    group.add(core);
+
+    // 外側の後光（スプライト）
+    const spriteMat = new THREE.SpriteMaterial({
+      map: this.createGlowTexture(),
+      color: 0xffe49e,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending
+    });
+    const sprite = new THREE.Sprite(spriteMat);
+    sprite.scale.set(2.1, 2.1, 1);
+    group.add(sprite);
+
+    // 十字の光芒（ディフラクションスパイク）
+    const spikeMat = new THREE.MeshBasicMaterial({
+      color: 0xfff3c4,
+      transparent: true,
+      opacity: 0.75,
+      blending: THREE.AdditiveBlending
+    });
+    const spikeH = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.045), spikeMat);
+    const spikeV = new THREE.Mesh(new THREE.PlaneGeometry(0.045, 1.6), spikeMat);
+    group.add(spikeH);
+    group.add(spikeV);
+
+    group.userData = {
+      bornTime: performance.now(),
+      sprite,
+      spikeH,
+      spikeV
+    };
+
+    return group;
+  }
+
+  // スクリーン座標から夜空の描画平面上の3D座標へ変換して星を配置
+  addStarAtScreen(clientX, clientY) {
+    if (this.isAnalyzing) return;
+    if (this.isCompleted) {
+      this.showToast('新しい星座を作るには「リセット」を押してください');
+      return;
+    }
+    if (this.stars.length >= this.maxStars) {
+      this.showToast(`星は最大${this.maxStars}個まで配置できます`);
+      return;
+    }
+
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+    this.raycaster.setFromCamera(this.pointerNDC, this.camera);
+    const hitPoint = new THREE.Vector3();
+    const intersected = this.raycaster.ray.intersectPlane(this.drawingPlane, hitPoint);
+    if (!intersected) return;
+
+    // 同じ場所に重なりすぎないようチェック
+    for (const s of this.stars) {
+      if (s.worldPos.distanceTo(hitPoint) < 0.65) {
+        return;
+      }
+    }
+
+    const mesh = this.createUserStarMesh(hitPoint);
+    this.scene.add(mesh);
+
+    this.stars.push({
+      worldPos: hitPoint.clone(),
+      mesh
+    });
+
+    audio.playStarPlace();
+    this.updateUI();
+  }
+
+  undoStar() {
+    if (this.stars.length === 0 || this.isAnalyzing) return;
+    if (this.isCompleted) {
+      this.clearConstellationVisuals();
+    }
+    const removed = this.stars.pop();
+    this.scene.remove(removed.mesh);
+    audio.playClear();
+    this.updateUI();
+  }
+
+  clearAll() {
+    if (this.isAnalyzing) return;
+    for (const s of this.stars) {
+      this.scene.remove(s.mesh);
+    }
+    this.stars = [];
+    this.clearConstellationVisuals();
+    audio.playClear();
+    this.updateUI();
+  }
+
+  clearConstellationVisuals() {
+    this.isCompleted = false;
+    this.currentResult = null;
+    this.artOpacityTarget = 0;
+    this.currentArtOpacity = 0;
+
+    while (this.constellationGroup.children.length > 0) {
+      const child = this.constellationGroup.children[0];
+      if (child.geometry) child.geometry.dispose();
+      if (child.material) {
+        if (child.material.map) child.material.map.dispose();
+        child.material.dispose();
+      }
+      this.constellationGroup.remove(child);
+    }
+    this.lineMeshes = [];
+    this.artPlane = null;
+
+    const resPanel = document.getElementById('result-panel');
+    resPanel.classList.add('opacity-0', 'translate-y-6', 'pointer-events-none');
+    setTimeout(() => {
+      if (!this.isCompleted) resPanel.classList.add('hidden');
+    }, 400);
+  }
+
+  // 星々の現在のカメラ視点における2D投影座標（0〜1正規化）を取得
+  getNormalized2DStars() {
+    const projected = this.stars.map(s => {
+      const v = s.worldPos.clone().project(this.camera);
+      // NDC (-1..1) -> Screen-like (0..1, Yは上から下)
+      return {
+        x: (v.x + 1) * 0.5,
+        y: (1 - v.y) * 0.5,
+        world: s.worldPos.clone()
+      };
+    });
+    return projected;
+  }
+
+  // メイン処理：AI＆幾何学形状認識で星座を生成
+  async buildConstellation() {
+    if (this.stars.length < this.minStars || this.isAnalyzing) return;
+    this.isAnalyzing = true;
+    this.clearConstellationVisuals();
+
+    const loading = document.getElementById('loading-overlay');
+    loading.classList.remove('hidden');
+    audio.playAnalyzing();
+
+    const projected = this.getNormalized2DStars();
+    const topMatches = ShapeMatcher.findBestMatches(projected, 5);
+
+    // Gemini APIによる形状判定と解説生成
+    const aiOutcome = await analyzeWithGemini(projected, topMatches);
+    const chosen = aiOutcome.candidate;
+    const description = aiOutcome.description;
+
+    loading.classList.add('hidden');
+    this.isAnalyzing = false;
+    this.isCompleted = true;
+
+    // 1. 星座の結線エッジを計算
+    const edges = ShapeMatcher.computeConstellationEdges(projected, chosen.motif, chosen.angle, chosen.mirror);
+
+    // 2. 星々の形にピタリと重なる「うっすら見える星座絵（イラストテクスチャ）」を生成して3D空間に配置
+    this.createAlignedConstellationArt(projected, chosen.motif, chosen.angle, chosen.mirror);
+
+    // 3. 星座の線を1本ずつアニメーションで結ぶ
+    await this.animateConstellationLines(edges);
+
+    // 4. イラストをじわっと浮かび上がらせ、ファンファーレを鳴らす
+    this.artOpacityTarget = 0.72;
+    audio.playComplete();
+
+    // 5. 結果パネル表示
+    this.currentResult = {
+      id: chosen.motif.id,
+      name: chosen.motif.name,
+      category: chosen.motif.category,
+      similarity: chosen.similarity,
+      desc: description,
+      starCount: this.stars.length
+    };
+
+    document.getElementById('result-name').textContent = this.currentResult.name;
+    document.getElementById('result-score').textContent = `一致度 ${this.currentResult.similarity}%`;
+    document.getElementById('result-desc').textContent = this.currentResult.desc;
+
+    const alreadySaved = !!this.discoveredZukan[this.currentResult.id];
+    document.getElementById('save-btn-text').textContent = alreadySaved ? '記録済み' : '図鑑に記録';
+
+    const resPanel = document.getElementById('result-panel');
+    resPanel.classList.remove('hidden');
+    requestAnimationFrame(() => {
+      resPanel.classList.remove('opacity-0', 'translate-y-6', 'pointer-events-none');
+    });
+
+    this.updateUI();
+  }
+
+  // 星座線を1本ずつ光らせながら結ぶアニメーション
+  async animateConstellationLines(edges) {
+    for (let i = 0; i < edges.length; i++) {
+      const [idxA, idxB] = edges[i];
+      const pA = this.stars[idxA].worldPos;
+      const pB = this.stars[idxB].worldPos;
+
+      const dir = new THREE.Vector3().subVectors(pB, pA);
+      const len = dir.length();
+      const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+
+      // 発光する光のライン（Cylinder + 外側グロー）
+      const geo = new THREE.CylinderGeometry(0.032, 0.032, len, 8);
+      geo.translate(0, len * 0.5, 0);
+      geo.rotateX(Math.PI * 0.5);
+
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x93c5fd,
+        transparent: true,
+        opacity: 0.88,
+        blending: THREE.AdditiveBlending
+      });
+
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(pA);
+      mesh.lookAt(pB);
+      mesh.scale.set(1, 1, 0.01);
+      this.constellationGroup.add(mesh);
+
+      audio.playLineConnect(i, edges.length);
+
+      // 80msかけてラインが伸びる
+      await new Promise(resolve => {
+        const start = performance.now();
+        const dur = 85;
+        const tick = (now) => {
+          const t = Math.min(1, (now - start) / dur);
+          mesh.scale.set(1, 1, Math.max(0.01, t));
+          if (t < 1) {
+            requestAnimationFrame(tick);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(tick);
+      });
+    }
+  }
+
+  /**
+   * ユーザーが打った星々の3D座標・傾き・スケールに完全に一致する位置へ
+   * モチーフの繊細な星座絵（ベクターイラスト）を描画して3D空間に貼り付ける
+   */
+  createAlignedConstellationArt(projectedStars, motif, angle, mirror) {
+    // 1. テンプレートのアンカーをユーザー星の2D位置にフィット
+    const fittedAnchors2D = ShapeMatcher.fitTemplateToUserStars(projectedStars, motif, angle, mirror);
+
+    // 2. ユーザーの星とフィットしたアンカー全体を包含する2Dバウンディングボックスを計算
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of projectedStars) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+    for (const p of fittedAnchors2D) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+
+    // 余白を追加（イラストが途切れないように）
+    const padX = Math.max(0.08, (maxX - minX) * 0.25);
+    const padY = Math.max(0.08, (maxY - minY) * 0.25);
+    minX -= padX; maxX += padX;
+    minY -= padY; maxY += padY;
+
+    const spanX = Math.max(0.05, maxX - minX);
+    const spanY = Math.max(0.05, maxY - minY);
+
+    // 3. 高解像度Canvasに星と完全同期した星座絵を描画
+    const texSize = 1024;
+    const canvas = document.createElement('canvas');
+    canvas.width = texSize;
+    canvas.height = texSize;
+    const ctx = canvas.getContext('2d');
+
+    // 正規化2D座標 -> Canvasピクセル座標変換
+    const canvasAnchors = fittedAnchors2D.map(p => ({
+      x: ((p.x - minX) / spanX) * texSize,
+      y: ((p.y - minY) / spanY) * texSize
+    }));
+
+    // 幻想的な青い淡い発光グラデーション塗り＆繊細な銀青色の輪郭線
+    ctx.save();
+    const grad = ctx.createRadialGradient(texSize * 0.5, texSize * 0.5, 20, texSize * 0.5, texSize * 0.5, texSize * 0.5);
+    grad.addColorStop(0, 'rgba(147, 197, 253, 0.20)');
+    grad.addColorStop(0.6, 'rgba(99, 102, 241, 0.12)');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0.03)');
+
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.62)';
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(125, 211, 252, 0.85)';
+    ctx.shadowBlur = 18;
+
+    motif.drawArt(ctx, canvasAnchors);
+    ctx.restore();
+
+    // 4. バウンディングボックスの4隅をZ=-18の3D空間平面に逆投影し、平面メッシュを生成
+    const unprojectToPlane = (nx, ny) => {
+      const ndc = new THREE.Vector2(nx * 2 - 1, 1 - ny * 2);
+      this.raycaster.setFromCamera(ndc, this.camera);
+      const out = new THREE.Vector3();
+      this.raycaster.ray.intersectPlane(this.drawingPlane, out);
+      return out;
+    };
+
+    const topLeft = unprojectToPlane(minX, minY);
+    const topRight = unprojectToPlane(maxX, minY);
+    const bottomLeft = unprojectToPlane(minX, maxY);
+    const bottomRight = unprojectToPlane(maxX, maxY);
+
+    const planeGeo = new THREE.BufferGeometry();
+    const vertices = new Float32Array([
+      topLeft.x, topLeft.y, topLeft.z - 0.05,
+      topRight.x, topRight.y, topRight.z - 0.05,
+      bottomLeft.x, bottomLeft.y, bottomLeft.z - 0.05,
+      bottomRight.x, bottomRight.y, bottomRight.z - 0.05
+    ]);
+    const uvs = new Float32Array([
+      0, 1,
+      1, 1,
+      0, 0,
+      1, 0
+    ]);
+    planeGeo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+    planeGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    planeGeo.setIndex([0, 2, 1, 1, 2, 3]);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    const planeMat = new THREE.MeshBasicMaterial({
+      map: texture,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    });
+
+    this.artPlane = new THREE.Mesh(planeGeo, planeMat);
+    this.constellationGroup.add(this.artPlane);
+  }
+
+  saveCurrentToZukan() {
+    if (!this.currentResult) return;
+    this.discoveredZukan[this.currentResult.id] = {
+      ...this.currentResult,
+      date: new Date().toLocaleDateString('ja-JP')
+    };
+    this.saveZukanToStorage();
+    document.getElementById('save-btn-text').textContent = '記録済み';
+    this.updateUI();
+    this.showToast(`「${this.currentResult.name}」を星座図鑑に記録しました`);
+  }
+
+  renderZukanModal() {
+    const grid = document.getElementById('zukan-grid');
+    const entries = Object.values(this.discoveredZukan);
+    document.getElementById('modal-zukan-count').textContent = `${entries.length} / ${MOTIF_LIBRARY.length}種`;
+
+    if (entries.length === 0) {
+      grid.innerHTML = `
+        <div class="col-span-full py-12 text-center text-sky-200/70">
+          <p class="text-sm mb-1">まだ記録された星座がありません</p>
+          <p class="text-xs text-sky-300/60">夜空に星を打って「星座をつくる」を押してみましょう</p>
+        </div>
+      `;
+      return;
+    }
+
+    grid.innerHTML = entries.map(item => `
+      <div class="rounded-2xl bg-slate-900/65 border border-sky-300/20 p-3.5 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/25 text-sky-200 border border-sky-300/20">${item.category}</span>
+            <span class="text-[11px] text-amber-200/80">一致度 ${item.similarity}%</span>
+          </div>
+          <h4 class="font-mincho text-lg font-bold text-amber-100">${item.name}</h4>
+          <p class="text-xs text-sky-100/80 mt-1.5 leading-relaxed">${item.desc}</p>
+        </div>
+        <div class="mt-3 pt-2 border-t border-sky-200/10 flex justify-between text-[11px] text-slate-400">
+          <span>星の数: ${item.starCount}個</span>
+          <span>発見日: ${item.date}</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  updateUI() {
+    const count = this.stars.length;
+    document.getElementById('star-count-label').textContent = `配置した星: ${count} / ${this.maxStars}個（タップで星配置・ドラッグで視点回転）`;
+    document.getElementById('zukan-count').textContent = Object.keys(this.discoveredZukan).length;
+
+    const btnUndo = document.getElementById('btn-undo');
+    const btnClear = document.getElementById('btn-clear');
+    const btnAnalyze = document.getElementById('btn-analyze');
+
+    btnUndo.disabled = count === 0;
+    btnClear.disabled = count === 0;
+    btnAnalyze.disabled = count < this.minStars || this.isCompleted;
+
+    const subtitle = document.getElementById('status-subtitle');
+    if (this.isCompleted && this.currentResult) {
+      subtitle.textContent = `${this.currentResult.name} が夜空に浮かび上がりました`;
+    } else if (count < this.minStars) {
+      subtitle.textContent = `あと ${this.minStars - count} 個以上の星を夜空に置いてください`;
+    } else {
+      subtitle.textContent = `準備完了！「星座をつくる」で形を判定できます`;
+    }
+  }
+
+  showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.remove('opacity-0');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => {
+      toast.classList.add('opacity-0');
+    }, 2400);
+  }
+
+  // 流れ星をランダムに生成
+  spawnShootingStar() {
+    const startX = (Math.random() - 0.5) * 140;
+    const startY = 30 + Math.random() * 45;
+    const startZ = -60 - Math.random() * 60;
+
+    const geo = new THREE.BufferGeometry();
+    const pts = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(-8, 4.5, 0)];
+    geo.setFromPoints(pts);
+    const mat = new THREE.LineBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.85
+    });
+    const line = new THREE.Line(geo, mat);
+    line.position.set(startX, startY, startZ);
+    this.scene.add(line);
+
+    this.shootingStars.push({
+      mesh: line,
+      vel: new THREE.Vector3(1.4 + Math.random() * 0.8, -0.8 - Math.random() * 0.4, 0),
+      life: 1.0
+    });
+  }
+
+  bindEvents() {
+    const dom = this.renderer.domElement;
+
+    // ポインター操作（タップで星配置、ドラッグでカメラ視点の微回転）
+    dom.addEventListener('pointerdown', (e) => {
+      this.isDragging = true;
+      this.dragMoved = false;
+      this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      this.lastPointerPos = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!this.isDragging) return;
+      const dx = e.clientX - this.lastPointerPos.x;
+      const dy = e.clientY - this.lastPointerPos.y;
+      const totalDist = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
+
+      if (totalDist > 7) {
+        this.dragMoved = true;
+        this.targetYaw = Math.max(-0.48, Math.min(0.48, this.targetYaw - dx * 0.0022));
+        this.targetPitch = Math.max(-0.22, Math.min(0.42, this.targetPitch + dy * 0.0022));
+      }
+      this.lastPointerPos = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (this.isDragging && !this.dragMoved) {
+        this.addStarAtScreen(e.clientX, e.clientY);
+      }
+      this.isDragging = false;
+    });
+
+    // UIボタンイベント
+    document.getElementById('btn-undo').addEventListener('click', () => this.undoStar());
+    document.getElementById('btn-clear').addEventListener('click', () => this.clearAll());
+    document.getElementById('btn-analyze').addEventListener('click', () => this.buildConstellation());
+    document.getElementById('btn-save-zukan').addEventListener('click', () => this.saveCurrentToZukan());
+
+    document.getElementById('btn-camera-reset').addEventListener('click', () => {
+      this.targetYaw = 0;
+      this.targetPitch = 0.08;
+      this.showToast('視点を正面に戻しました');
+    });
+
+    document.getElementById('btn-sound').addEventListener('click', () => {
+      const isOn = audio.toggle();
+      document.getElementById('icon-sound-on').classList.toggle('hidden', !isOn);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', isOn);
+      this.showToast(isOn ? '効果音 ON' : '効果音 OFF');
+    });
+
+    document.getElementById('btn-zukan').addEventListener('click', () => {
+      this.renderZukanModal();
+      document.getElementById('zukan-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-close-zukan').addEventListener('click', () => {
+      document.getElementById('zukan-modal').classList.add('hidden');
+    });
+
+    document.getElementById('zukan-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'zukan-modal') {
+        document.getElementById('zukan-modal').classList.add('hidden');
+      }
+    });
+
+    // リサイズ対応
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(w, h);
+    });
+  }
+
+  animate() {
+    requestAnimationFrame(() => this.animate());
+    const now = performance.now();
+    const t = now * 0.001;
+
+    // シェーダー時間更新＆背景星のゆるやかな回転
+    if (this.skyDome) {
+      this.skyDome.material.uniforms.uTime.value = t;
+    }
+    if (this.bgStars) {
+      this.bgStars.rotation.y = t * 0.008;
+    }
+
+    // カメラの滑らかな補間と微細な呼吸揺らぎ
+    this.camYaw += (this.targetYaw - this.camYaw) * 0.08;
+    this.camPitch += (this.targetPitch - this.camPitch) * 0.08;
+    const breathX = Math.sin(t * 0.45) * 0.18;
+    const breathY = Math.cos(t * 0.35) * 0.14;
+
+    this.camera.position.x = Math.sin(this.camYaw) * 12 + breathX;
+    this.camera.position.y = Math.sin(this.camPitch) * 12 + breathY;
+    this.camera.position.z = Math.cos(this.camYaw) * Math.cos(this.camPitch) * 12;
+    this.camera.lookAt(0, 0, -18);
+
+    // 配置された星のきらめきアニメーション
+    this.stars.forEach((s, idx) => {
+      const age = (now - s.mesh.userData.bornTime) * 0.001;
+      const pop = Math.min(1, age * 4.5);
+      const pulse = 1 + Math.sin(t * 3.2 + idx * 1.3) * 0.14;
+      s.mesh.scale.setScalar(pop * pulse);
+      s.mesh.userData.spikeH.rotation.z = Math.sin(t * 0.8 + idx) * 0.15;
+      s.mesh.userData.spikeV.rotation.z = Math.sin(t * 0.8 + idx) * 0.15;
+    });
+
+    // うっすら浮かび上がる星座絵のフェードイン
+    if (this.artPlane) {
+      this.currentArtOpacity += (this.artOpacityTarget - this.currentArtOpacity) * 0.04;
+      const shimmer = Math.sin(t * 2.0) * 0.04;
+      this.artPlane.material.opacity = Math.max(0, this.currentArtOpacity + shimmer);
+    }
+
+    // 時折流れる流れ星
+    if (Math.random() < 0.007 && this.shootingStars.length < 2) {
+      this.spawnShootingStar();
+    }
+    for (let i = this.shootingStars.length - 1; i >= 0; i--) {
+      const ss = this.shootingStars[i];
+      ss.mesh.position.add(ss.vel);
+      ss.life -= 0.018;
+      ss.mesh.material.opacity = Math.max(0, ss.life);
+      if (ss.life <= 0) {
+        this.scene.remove(ss.mesh);
+        ss.mesh.geometry.dispose();
+        ss.mesh.material.dispose();
+        this.shootingStars.splice(i, 1);
+      }
+    }
+
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+window.onload = () => {
+  new NightSkyGame();
+};
+</script>
+</body>
+</html>
